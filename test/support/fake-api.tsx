@@ -1,14 +1,18 @@
-// A stand-in Safelight API over real React and zustand. The develop store holds
-// an edit history the way core's does, goToHistory moves through it as core's
-// does (and is recorded), and so is every registration. Settings persist in a
-// map and tell onChange listeners, as core's do. Local history is read from
-// each step's `source` and `local` as core reads it; a local move is recorded,
-// not made. The kit's Select and SegmentedControl are plain HTML stand-ins.
+// A stand-in Safelight API over real React and zustand, with only what this
+// extension uses: reading any other member throws, naming it. The develop
+// store holds an edit history the way core's does, goToHistory moves through it
+// as core's does (and is recorded), and so is every registration. Settings
+// persist in a map and tell onChange listeners, as core's do. Local history is
+// read from each step's `source` and `local` as core reads it; a local move is
+// recorded, not made. The kit's controls are plain HTML stand-ins that show the
+// props they were given: a list row's `current` and `dimmed` as data
+// attributes, its label and detail as marked parts of its button; core's Panel
+// as a div carrying its title.
 
 import * as React from "react";
-import { create } from "zustand";
+import { create, type StoreApi, type UseBoundStore } from "zustand";
 import type {
-  DevelopStoreState,
+  DevelopState,
   EditSnapshot,
   LocalHistoryView,
   LocalStep,
@@ -16,39 +20,40 @@ import type {
   ParamDescriptor,
   SafelightAPI,
   SettingsContribution,
-  StoreApi,
   StylesheetContribution,
-  UiTokens,
 } from "../../src/safelight";
 
-export const TOKENS: UiTokens = {
-  surface3: "var(--color-surface-3)",
-  textPrimary: "var(--color-text-primary)",
-  textSecondary: "var(--color-text-secondary)",
-  textMuted: "var(--color-text-muted)",
-  accent: "var(--color-accent)",
+export { snapshot } from "./fixtures";
+
+type FakeDevelop = Pick<DevelopState, "history" | "historyIndex" | "editError" | "goToHistory" | "goToLocalHistory">;
+
+type FakeMembers = Pick<
+  SafelightAPI,
+  "version" | "extensionId" | "react" | "registerPanel" | "registerStylesheet" | "registerSettings" | "settings"
+> & {
+  ui: Pick<SafelightAPI["ui"], "SegmentedControl" | "Select" | "List" | "ListRow" | "Text">;
+  components: Pick<SafelightAPI["components"], "Panel">;
+  params: Pick<SafelightAPI["params"], "get">;
+  stores: Pick<SafelightAPI["stores"], "useDevelopStore">;
+  develop: Pick<
+    SafelightAPI["develop"],
+    "useLocalHistory" | "useHistorySources" | "useChosenHistorySource" | "chooseHistorySource"
+  >;
 };
 
 export interface Rig {
   api: SafelightAPI;
-  develop: StoreApi<DevelopStoreState>;
+  develop: UseBoundStore<StoreApi<FakeDevelop>>;
   /** Every index goToHistory was called with, in order. */
   moves: number[];
   /** Every goToLocalHistory call, in order. */
   localMoves: [source: string, position: number][];
   /** What chooseHistorySource picked, null when following the latest. */
-  pin: StoreApi<{ pin: string | null }>;
+  pin: UseBoundStore<StoreApi<{ pin: string | null }>>;
   panels: PanelContribution[];
   stylesheets: StylesheetContribution[];
   settingsSections: SettingsContribution[];
 }
-
-export const snapshot = (
-  label: string,
-  params: EditSnapshot["params"] = {},
-  paramBag: EditSnapshot["paramBag"] = {},
-  extra: Partial<EditSnapshot> = {},
-): EditSnapshot => ({ timestamp: 0, label, params, paramBag, ...extra });
 
 /** Core's reading of one extension's steps (local-history.ts). */
 function readLocal(history: readonly EditSnapshot[], at: number, source: string): Omit<LocalHistoryView, "name"> {
@@ -94,14 +99,14 @@ export function fakeApi({
 } = {}): Rig {
   const moves: number[] = [];
   const localMoves: [string, number][] = [];
-  const pin: StoreApi<{ pin: string | null }> = create<{ pin: string | null }>()(() => ({ pin: null }));
+  const pin = create<{ pin: string | null }>()(() => ({ pin: null }));
   const nameOf = (id: string) => names[id] ?? id;
   const panels: PanelContribution[] = [];
   const stylesheets: StylesheetContribution[] = [];
   const settingsSections: SettingsContribution[] = [];
   const stored = new Map(Object.entries(settings));
   const listeners = new Set<(key: string, value: unknown) => void>();
-  const develop: StoreApi<DevelopStoreState> = create<DevelopStoreState>()((set) => ({
+  const develop = create<FakeDevelop>()((set) => ({
     history,
     historyIndex: at,
     editError: null,
@@ -111,7 +116,7 @@ export function fakeApi({
     },
     goToLocalHistory: async (source, position) => void localMoves.push([source, position]),
   }));
-  const api: SafelightAPI = {
+  const members: FakeMembers = {
     version: 1,
     extensionId: "history",
     react: React,
@@ -130,7 +135,6 @@ export function fakeApi({
       },
     },
     ui: {
-      tokens: TOKENS,
       SegmentedControl: ({ value, onChange, options }) => (
         <div role="group">
           {options.map((o) => (
@@ -149,9 +153,26 @@ export function fakeApi({
           ))}
         </select>
       ),
+      List: ({ ariaLabel, children }) => <ol aria-label={ariaLabel}>{children}</ol>,
+      ListRow: ({ label, detail, current, dimmed, ...button }) => (
+        <li data-row="" data-current={current ? "" : undefined} data-dimmed={dimmed ? "" : undefined}>
+          <button type="button" {...button}>
+            <span data-part="label">{label}</span>
+            {detail != null && <span data-part="detail">{detail}</span>}
+          </button>
+        </li>
+      ),
+      Text: ({ tone, size, children }) => (
+        <span data-text="" data-tone={tone} data-size={size}>
+          {children}
+        </span>
+      ),
+    },
+    components: {
+      Panel: ({ title, children }) => <div data-panel={title}>{children}</div>,
     },
     params: { get: (key) => descriptors[key] },
-    stores: { useDevelopStore: develop },
+    stores: { useDevelopStore: develop as unknown as SafelightAPI["stores"]["useDevelopStore"] },
     develop: {
       useLocalHistory: (source) => {
         const history = develop((s) => s.history);
@@ -175,5 +196,26 @@ export function fakeApi({
       chooseHistorySource: (source) => pin.setState({ pin: source }),
     },
   };
-  return { api, develop, moves, localMoves, pin, panels, stylesheets, settingsSections };
+  return {
+    api: strict(members, "api") as unknown as SafelightAPI,
+    develop,
+    moves,
+    localMoves,
+    pin,
+    panels,
+    stylesheets,
+    settingsSections,
+  };
+}
+
+function strict<T extends object>(target: T, path: string): T {
+  return new Proxy(target, {
+    get(obj, key, receiver) {
+      if (typeof key === "symbol" || key === "then" || key === "toJSON") return Reflect.get(obj, key, receiver);
+      if (!(key in obj)) throw new Error(`The fake API has no ${path}.${key}. Add it to test/support/fake-api.tsx.`);
+      const value: unknown = Reflect.get(obj, key, receiver);
+      const isPlainObject = typeof value === "object" && value !== null && Object.getPrototypeOf(value) === Object.prototype;
+      return isPlainObject && key !== "react" ? strict(value, `${path}.${key}`) : value;
+    },
+  });
 }

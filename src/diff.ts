@@ -7,7 +7,7 @@
 // after each step and stays the only record of it; this extension keeps nothing
 // but the difference between neighbouring steps, worked out once per pair.
 
-import type { EditSnapshot, MaskLike } from "./safelight";
+import type { EditSnapshot, Mask } from "./safelight";
 
 /** A core setting ("param") or an extension value ("bag", by qualified key). */
 export interface SettingChange {
@@ -54,6 +54,8 @@ export function stepChanges(history: readonly EditSnapshot[], index: number): re
   return changes;
 }
 
+/** Compared key by key as plain records: a step read from disk holds whatever
+ *  settings the build that wrote it knew, and the param bag is untyped. */
 function diffValues(
   kind: "param" | "bag",
   prev: Readonly<Record<string, unknown>>,
@@ -65,7 +67,7 @@ function diffValues(
     .map((key) => ({ kind, key, before: prev[key], after: next[key] }));
 }
 
-function diffMasks(prev: readonly MaskLike[], next: readonly MaskLike[]): StepChange[] {
+function diffMasks(prev: readonly Mask[], next: readonly Mask[]): StepChange[] {
   const before = new Map(prev.map((m) => [m.id, m]));
   const after = new Set(next.map((m) => m.id));
   const changes: StepChange[] = [];
@@ -82,7 +84,7 @@ function diffMasks(prev: readonly MaskLike[], next: readonly MaskLike[]): StepCh
 
 /** Equal as stored values: numbers by value (0 and -0 alike, NaN as itself),
  *  arrays item by item, objects key by key. */
-function sameValue(a: unknown, b: unknown): boolean {
+export function sameValue(a: unknown, b: unknown): boolean {
   if (a === b || (Number.isNaN(a) && Number.isNaN(b))) return true;
   if (typeof a !== "object" || typeof b !== "object" || a === null || b === null) return false;
   if (Array.isArray(a) !== Array.isArray(b)) return false;

@@ -6,7 +6,7 @@
 // How a step's changes read in the list: a short detail beside its label, and a
 // line per change when it is hovered.
 
-import type { SettingChange, StepChange } from "./diff";
+import { sameValue, type SettingChange, type StepChange } from "./diff";
 import type { ParamDescriptor } from "./safelight";
 
 export type DescribeParam = (qualifiedKey: string) => ParamDescriptor | undefined;
@@ -45,6 +45,23 @@ function values(change: SettingChange, describe: DescribeParam): [before: unknow
   return [change.before ?? fallback, change.after ?? fallback];
 }
 
+/** Whether a change is an edit: an extension value first stored at its
+ *  registered default changed nothing a stage sees, and a value its extension
+ *  works out for each photo (`computed`) is never an edit. */
+function isEdit(change: StepChange, describe: DescribeParam): boolean {
+  if (change.kind !== "bag") return true;
+  return !describe(change.key)?.computed && !sameValue(...values(change, describe));
+}
+
+/** A step's edits, those of `source` (the extension that made the step) first
+ *  so its own change leads the list. */
+function effective(changes: readonly StepChange[], describe: DescribeParam, source?: string): readonly StepChange[] {
+  const edits = changes.filter((change) => isEdit(change, describe));
+  if (!source) return edits;
+  const isOwn = (change: StepChange) => change.kind === "bag" && describe(change.key)?.extensionId === source;
+  return [...edits.filter(isOwn), ...edits.filter((change) => !isOwn(change))];
+}
+
 /** A plain value as shown, or null for a curve, crop or other compound value. */
 function shown(value: unknown): string | null {
   if (value === undefined || value === null) return "—";
@@ -65,7 +82,8 @@ export function describeChange(change: StepChange, describe: DescribeParam): str
 }
 
 /** Beside a step's label: how far a single number moved, or how many things changed. */
-export function stepDetail(changes: readonly StepChange[], describe: DescribeParam): string {
+export function stepDetail(stepChanges: readonly StepChange[], describe: DescribeParam, source?: string): string {
+  const changes = effective(stepChanges, describe, source);
   if (changes.length > 1) return `${changes.length} changes`;
   const [change] = changes;
   if (!change || change.kind === "mask") return "";
@@ -76,9 +94,16 @@ export function stepDetail(changes: readonly StepChange[], describe: DescribePar
   return moved > 0 ? `+${moved}` : String(moved);
 }
 
-/** A step's hover text: a line per change, the rest counted past twelve. */
-export function describeStep(index: number, changes: readonly StepChange[], describe: DescribeParam): string {
+/** A step's hover text: a line per change, `source`'s own first, the rest
+ *  counted past twelve. */
+export function describeStep(
+  index: number,
+  stepChanges: readonly StepChange[],
+  describe: DescribeParam,
+  source?: string,
+): string {
   if (index === 0) return "The photo as opened";
+  const changes = effective(stepChanges, describe, source);
   if (changes.length === 0) return "No settings changed";
   const lines = changes.slice(0, MOST_LINES).map((change) => describeChange(change, describe));
   if (changes.length > MOST_LINES) lines.push(`and ${changes.length - MOST_LINES} more`);

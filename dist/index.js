@@ -83,57 +83,68 @@ function u(e, t) {
 	let n = t(e.key)?.default;
 	return [e.before ?? n, e.after ?? n];
 }
-function d(e) {
+function d(e, t) {
+	return e.kind !== "bag" || !t(e.key)?.computed && !a(...u(e, t));
+}
+function f(e, t, n) {
+	let r = e.filter((e) => d(e, t));
+	if (!n) return r;
+	let i = (e) => e.kind === "bag" && t(e.key)?.extensionId === n;
+	return [...r.filter(i), ...r.filter((e) => !i(e))];
+}
+function p(e) {
 	return e == null ? "—" : typeof e == "number" ? String(Math.round(e * 100) / 100) : typeof e == "boolean" ? e ? "On" : "Off" : typeof e == "string" && e.length <= 24 ? e : null;
 }
-function f(e, t) {
+function m(e, t) {
 	if (e.kind === "mask") return `${e.name ? `Mask “${e.name}”` : "Mask"} ${e.change}`;
-	let n = l(e, t), [r, i] = u(e, t).map(d);
+	let n = l(e, t), [r, i] = u(e, t).map(p);
 	return r === null || i === null ? `${n} edited` : `${n}: ${r} → ${i}`;
 }
-function p(e, t) {
-	if (e.length > 1) return `${e.length} changes`;
-	let [n] = e;
-	if (!n || n.kind === "mask") return "";
-	let [r, i] = u(n, t);
-	if (typeof i != "number") return "";
-	if (typeof r != "number") return d(i) ?? "";
-	let a = Math.round((i - r) * 100) / 100;
-	return a > 0 ? `+${a}` : String(a);
+function h(e, t, n) {
+	let r = f(e, t, n);
+	if (r.length > 1) return `${r.length} changes`;
+	let [i] = r;
+	if (!i || i.kind === "mask") return "";
+	let [a, o] = u(i, t);
+	if (typeof o != "number") return "";
+	if (typeof a != "number") return p(o) ?? "";
+	let s = Math.round((o - a) * 100) / 100;
+	return s > 0 ? `+${s}` : String(s);
 }
-function m(e, t, n) {
+function g(e, t, n, r) {
 	if (e === 0) return "The photo as opened";
-	if (t.length === 0) return "No settings changed";
-	let r = t.slice(0, o).map((e) => f(e, n));
-	return t.length > o && r.push(`and ${t.length - o} more`), r.join("\n");
+	let i = f(t, n, r);
+	if (i.length === 0) return "No settings changed";
+	let a = i.slice(0, o).map((e) => m(e, n));
+	return i.length > o && a.push(`and ${i.length - o} more`), a.join("\n");
 }
 //#endregion
 //#region src/rt.ts
-var h, g;
-function _(e) {
-	g = e, h = e.react;
+var _, v;
+function y(e) {
+	v = e, _ = e.react;
 }
 //#endregion
 //#region src/settings.ts
-var v = "showChanges", y = {
+var b = "showChanges", x = {
 	title: "History",
 	fields: [{
-		key: v,
+		key: b,
 		label: "Show what each step changed",
 		hint: "Beside each step: how far a slider moved, or how many settings changed, such as “602 changes”. Hovering a step lists them either way.",
 		type: "boolean",
 		default: !0
 	}]
 };
-function b() {
-	return x(v, !0);
+function S() {
+	return C(b, !0);
 }
-function x(e, t) {
-	return h.useSyncExternalStore((t) => g.settings.onChange((n) => n === e && t()), () => g.settings.get(e, t));
+function C(e, t) {
+	return _.useSyncExternalStore((t) => v.settings.onChange((n) => n === e && t()), () => v.settings.get(e, t));
 }
 //#endregion
 //#region src/HistoryPanel.tsx
-var S = "history-panel-tabs", C = "history-panel-list", w = "history-panel-step", T = "history-panel-label", E = "history-panel-detail", D = "history-panel-empty", O = [{
+var w = "history-panel-tabs", T = "history-panel-list", E = "history-panel-empty", D = [{
 	value: "global",
 	label: "Global",
 	title: "The photo's whole history: going to a step undoes or redoes every tool"
@@ -141,116 +152,114 @@ var S = "history-panel-tabs", C = "history-panel-list", w = "history-panel-step"
 	value: "local",
 	label: "Local",
 	title: "The steps one extension made: going to a step moves only that extension's settings"
-}];
-function k(e) {
-	return `
-:where(.${S}) { display: flex; flex-direction: column; gap: 0.25rem; padding: 0.25rem 0.25rem 0; }
-:where(.${C}) { list-style: none; margin: 0; padding: 0.25rem; display: flex; flex-direction: column; gap: 1px; max-height: 20rem; overflow-y: auto; }
-:where(.${w}) { display: flex; width: 100%; align-items: baseline; gap: 0.5rem; border-radius: 0.25rem; padding: 0.25rem 0.5rem; background-color: transparent; font-size: 11px; text-align: left; color: ${e.textSecondary}; cursor: pointer; }
-@media (hover: hover) { :where(.${w}:hover) { background-color: ${e.surface3}; color: ${e.textPrimary}; } }
-:where(.${w}[aria-current="step"]) { background-color: ${e.surface3}; color: ${e.textPrimary}; box-shadow: inset 2px 0 0 ${e.accent}; }
-:where(.${w}[data-state="redo"]) { opacity: 0.45; }
-:where(.${T}) { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-:where(.${E}) { flex: none; color: ${e.textMuted}; font-variant-numeric: tabular-nums; }
-:where(.${D}) { padding: 0.5rem; font-size: 11px; color: ${e.textMuted}; }
-html.sl-larger-text .${w}, html.sl-larger-text .${D} { font-size: 13px !important; line-height: 1.45 !important; }
-`;
-}
+}], O = `
+:where(.${w}) { display: flex; flex-direction: column; gap: 0.25rem; margin-block: 0 0.5rem; }
+:where(.${T}) { max-height: 20rem; overflow-y: auto; }
+`, k = "History";
 function A() {
-	let e = g.stores.useDevelopStore, t = e((e) => e.history), n = e((e) => e.editError), r = x("tab", "global"), { SegmentedControl: i } = g.ui;
-	return n ? /* @__PURE__ */ h.createElement("div", { className: D }, "This photo's history couldn't be read.") : t.length === 0 ? /* @__PURE__ */ h.createElement("div", { className: D }, "No photo open") : /* @__PURE__ */ h.createElement("div", null, /* @__PURE__ */ h.createElement("div", { className: S }, /* @__PURE__ */ h.createElement(i, {
+	let { Panel: e } = v.components;
+	return /* @__PURE__ */ _.createElement(e, { title: k }, /* @__PURE__ */ _.createElement(j, null));
+}
+function j() {
+	let e = v.stores.useDevelopStore, t = e((e) => e.history), n = e((e) => e.editError), r = C("tab", "global"), { SegmentedControl: i } = v.ui;
+	return n ? /* @__PURE__ */ _.createElement(L, null, "This photo's history couldn't be read.") : t.length === 0 ? /* @__PURE__ */ _.createElement(L, null, "No photo open") : /* @__PURE__ */ _.createElement(_.Fragment, null, /* @__PURE__ */ _.createElement("div", { className: w }, /* @__PURE__ */ _.createElement(i, {
 		size: "sm",
 		value: r,
-		onChange: (e) => g.settings.set("tab", e),
-		options: O
-	}), r === "local" && /* @__PURE__ */ h.createElement(M, null)), r === "local" ? /* @__PURE__ */ h.createElement(N, { history: t }) : /* @__PURE__ */ h.createElement(j, { history: t }));
+		onChange: (e) => v.settings.set("tab", e),
+		options: D
+	}), r === "local" && /* @__PURE__ */ _.createElement(N, null)), r === "local" ? /* @__PURE__ */ _.createElement(P, { history: t }) : /* @__PURE__ */ _.createElement(M, { history: t }));
 }
-function j({ history: e }) {
-	let t = g.stores.useDevelopStore((e) => e.historyIndex), n = g.stores.useDevelopStore((e) => e.goToHistory), r = F(e, t);
-	return /* @__PURE__ */ h.createElement("ol", {
-		className: C,
-		"aria-label": "Edit history"
-	}, e.map((i, a) => /* @__PURE__ */ h.createElement(I, {
-		key: a,
-		ref: a === t ? r : void 0,
+function M({ history: e }) {
+	let t = v.stores.useDevelopStore((e) => e.historyIndex), n = v.stores.useDevelopStore((e) => e.goToHistory), r = I([e, t]), { List: i } = v.ui;
+	return /* @__PURE__ */ _.createElement("div", {
+		ref: r,
+		className: T
+	}, /* @__PURE__ */ _.createElement(i, { ariaLabel: "Edit history" }, e.map((r, i) => /* @__PURE__ */ _.createElement(R, {
+		key: i,
 		history: e,
-		index: a,
-		label: i.label,
-		state: a === t ? "current" : a > t ? "redo" : void 0,
-		onClick: () => n(a)
-	})));
+		index: i,
+		label: r.label,
+		state: i === t ? "current" : i > t ? "redo" : void 0,
+		onClick: () => n(i)
+	}))));
 }
-function M() {
-	let { Select: e } = g.ui, t = g.develop.useHistorySources(), n = g.develop.useLocalHistory(g.develop.useChosenHistorySource());
+function N() {
+	let { Select: e } = v.ui, t = v.develop.useHistorySources(), n = v.develop.useLocalHistory(v.develop.useChosenHistorySource());
 	if (!n) return null;
 	let r = t.some((e) => e.id === n.source) ? t : [{
 		id: n.source,
 		name: n.name
 	}, ...t];
-	return /* @__PURE__ */ h.createElement(e, {
+	return /* @__PURE__ */ _.createElement(e, {
 		ariaLabel: "Extension",
 		title: "Whose steps to show: the extension edited last, until you pick another",
 		value: n.source,
-		onChange: (e) => g.develop.chooseHistorySource(e),
+		onChange: (e) => v.develop.chooseHistorySource(e),
 		options: r.map((e) => ({
 			value: e.id,
 			label: e.name
 		}))
 	});
 }
-function N({ history: e }) {
-	let t = g.develop.useLocalHistory(g.develop.useChosenHistorySource()), n = g.stores.useDevelopStore((e) => e.goToLocalHistory), r = F(t, t?.cursor);
-	if (!t) return /* @__PURE__ */ h.createElement("div", { className: D }, "No extension has changed this photo yet");
-	let i = (e) => void n(t.source, e);
-	return /* @__PURE__ */ h.createElement("ol", {
-		className: C,
-		"aria-label": `${t.name} history`
-	}, /* @__PURE__ */ h.createElement(I, {
-		ref: t.cursor === -1 ? r : void 0,
+function P({ history: e }) {
+	let t = v.develop.useLocalHistory(v.develop.useChosenHistorySource()), n = v.stores.useDevelopStore((e) => e.goToLocalHistory), r = I([t, t?.cursor]), { List: i } = v.ui;
+	if (!t) return /* @__PURE__ */ _.createElement(L, null, "No extension has changed this photo yet");
+	let a = (e) => void n(t.source, e);
+	return /* @__PURE__ */ _.createElement("div", {
+		ref: r,
+		className: T
+	}, /* @__PURE__ */ _.createElement(i, { ariaLabel: `${t.name} history` }, /* @__PURE__ */ _.createElement(R, {
 		history: e,
 		index: 0,
 		label: e[0].label,
 		title: `${t.name} before its first step`,
 		state: t.cursor === -1 ? "current" : void 0,
-		onClick: () => i(-1)
-	}), t.steps.map((n, a) => /* @__PURE__ */ h.createElement(I, {
+		onClick: () => a(-1)
+	}), t.steps.map((n, r) => /* @__PURE__ */ _.createElement(R, {
 		key: n.index,
-		ref: a === t.cursor ? r : void 0,
 		history: e,
 		index: n.index,
 		label: n.label,
-		state: P(t, a),
-		onClick: () => i(a)
-	})));
+		state: F(t, r),
+		onClick: () => a(r)
+	}))));
 }
-var P = (e, t) => t === e.cursor ? "current" : t > e.cursor ? "redo" : void 0;
-function F(e, t) {
-	let n = h.useRef(null);
-	return h.useEffect(() => {
-		n.current?.scrollIntoView({ block: "nearest" });
-	}, [e, t]), n;
+var F = (e, t) => t === e.cursor ? "current" : t > e.cursor ? "redo" : void 0;
+function I(e) {
+	let t = _.useRef(null);
+	return _.useEffect(() => {
+		t.current?.querySelector("[aria-current=\"step\"]")?.scrollIntoView({ block: "nearest" });
+	}, e), t;
 }
-function I({ ref: e, history: t, index: r, label: i, title: a, state: o, onClick: s }) {
-	let c = b(), l = (e) => g.params.get(e), u = n(t, r);
-	return /* @__PURE__ */ h.createElement("li", null, /* @__PURE__ */ h.createElement("button", {
-		ref: e,
-		className: w,
-		"aria-current": o === "current" ? "step" : void 0,
-		"data-state": o === "redo" ? "redo" : void 0,
-		title: a ?? m(r, u, l),
-		onClick: s
-	}, /* @__PURE__ */ h.createElement("span", { className: T }, i), c && /* @__PURE__ */ h.createElement("span", { className: "history-panel-detail" }, p(u, l))));
+function L({ children: e }) {
+	let { Text: t } = v.ui;
+	return /* @__PURE__ */ _.createElement("div", { className: E }, /* @__PURE__ */ _.createElement(t, {
+		tone: "muted",
+		size: "sm"
+	}, e));
+}
+function R({ history: e, index: t, label: r, title: i, state: a, onClick: o }) {
+	let { ListRow: s } = v.ui, c = S(), l = (e) => v.params.get(e), u = n(e, t), d = e[t]?.source;
+	return /* @__PURE__ */ _.createElement(s, {
+		label: r,
+		detail: c ? h(u, l, d) : void 0,
+		current: a === "current",
+		"aria-current": a === "current" ? "step" : void 0,
+		dimmed: a === "redo",
+		title: i ?? g(t, u, l, d),
+		onClick: o
+	});
 }
 //#endregion
 //#region src/index.tsx
-var L = "history", R = `${L}.panel`, z = `${L}.styles`;
-function B(e) {
-	_(e), e.registerStylesheet({
-		id: z,
-		css: k(e.ui.tokens)
-	}), e.registerSettings(y), e.registerPanel({
-		id: R,
-		title: "History",
+var z = "history", B = `${z}.panel`, V = `${z}.styles`;
+function H(e) {
+	y(e), e.registerStylesheet({
+		id: V,
+		css: O
+	}), e.registerSettings(x), e.registerPanel({
+		id: B,
+		title: k,
 		component: A,
 		defaultDock: {
 			module: "develop",
@@ -263,6 +272,6 @@ function B(e) {
 	});
 }
 //#endregion
-export { L as EXTENSION_ID, R as PANEL_ID, z as STYLESHEET_ID, B as activate };
+export { z as EXTENSION_ID, B as PANEL_ID, V as STYLESHEET_ID, H as activate };
 
 //# sourceMappingURL=index.js.map

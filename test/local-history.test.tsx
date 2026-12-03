@@ -5,7 +5,7 @@
 
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { DETAIL_CLASS, EMPTY_CLASS, HistoryPanel, ROW_CLASS, TAB_KEY } from "../src/HistoryPanel";
+import { EMPTY_CLASS, HistoryPanel, TAB_KEY } from "../src/HistoryPanel";
 import { React, initRuntime } from "../src/rt";
 import type { EditSnapshot } from "../src/safelight";
 import { fakeApi, snapshot, type Rig } from "./support/fake-api";
@@ -19,8 +19,13 @@ const HISTORY: EditSnapshot[] = [
 ];
 const NAMES = { basic: "Basic", hsl: "HSL" };
 
+let scrolled: Element[];
+
 beforeEach(() => {
-  Element.prototype.scrollIntoView = vi.fn();
+  scrolled = [];
+  Element.prototype.scrollIntoView = vi.fn(function (this: Element) {
+    scrolled.push(this);
+  });
 });
 
 afterEach(cleanup);
@@ -32,10 +37,14 @@ function mount(options: Parameters<typeof fakeApi>[0] = {}): Rig {
   return rig;
 }
 
-const rows = () => [...document.querySelectorAll<HTMLButtonElement>(`.${ROW_CLASS}`)];
-const labels = () => rows().map((r) => r.firstChild?.textContent);
-const current = () => rows().filter((r) => r.getAttribute("aria-current") === "step").map((r) => r.firstChild?.textContent);
-const dimmed = () => rows().filter((r) => r.dataset.state === "redo").map((r) => r.firstChild?.textContent);
+const rows = () => [...document.querySelectorAll<HTMLButtonElement>("[data-row] > button")];
+const labelOf = (row: HTMLButtonElement) => row.querySelector("[data-part=label]")?.textContent;
+const labels = () => rows().map(labelOf);
+const current = () =>
+  rows()
+    .filter((r) => r.parentElement?.hasAttribute("data-current") && r.getAttribute("aria-current") === "step")
+    .map(labelOf);
+const dimmed = () => rows().filter((r) => r.parentElement?.hasAttribute("data-dimmed")).map(labelOf);
 const tab = (name: "Global" | "Local") => screen.getByRole("button", { name });
 const picker = () => screen.getByRole("combobox", { name: "Extension" }) as HTMLSelectElement;
 
@@ -96,9 +105,25 @@ describe("the Local tab", () => {
     expect(rig.moves).toEqual([]);
   });
 
+  it("keeps the step it stands at in view as it moves", () => {
+    const rig = local();
+    expect(scrolled.at(-1)).toBe(rows()[1]);
+    fireEvent.change(picker(), { target: { value: "hsl" } });
+    expect(scrolled.at(-1)).toBe(rows()[1]);
+    act(() => rig.pin.setState({ pin: "basic" }));
+    act(() =>
+      rig.develop.setState({
+        history: [...HISTORY, snapshot("Redo Contrast", {}, {}, { source: "basic", local: { to: 3 } })],
+        historyIndex: HISTORY.length,
+      }),
+    );
+    expect(current()).toEqual(["Contrast"]);
+    expect(scrolled.at(-1)).toBe(rows()[2]);
+  });
+
   it("shows what each of its steps changed", () => {
     local();
-    const details = rows().map((r) => r.querySelector(`.${DETAIL_CLASS}`)?.textContent);
+    const details = rows().map((r) => r.querySelector("[data-part=detail]")?.textContent);
     expect(details).toEqual(["", "+0.5", "+20"]);
     expect(rows()[2].title).toBe("Contrast: 0 → 20");
     expect(rows()[0].title).toBe("Basic before its first step");

@@ -4,12 +4,10 @@
 import { describe, expect, it } from "vitest";
 import { diffSnapshots, stepChanges } from "../src/diff";
 import type { EditSnapshot } from "../src/safelight";
+import { snapshot, type StoredParams } from "./support/fixtures";
 
-const step = (
-  params: EditSnapshot["params"],
-  paramBag?: EditSnapshot["paramBag"],
-  label = "Edit",
-): EditSnapshot => ({ timestamp: 0, label, params, paramBag });
+const step = (params: StoredParams, paramBag?: EditSnapshot["paramBag"], label = "Edit"): EditSnapshot =>
+  snapshot(label, params, paramBag);
 
 const mask = (id: string, name: string, opacity = 100) => ({ id, name, opacity });
 

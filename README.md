@@ -19,7 +19,9 @@ On the Global tab:
   as Undo and Redo always do.
 - **What each step changed** shows beside it: how far a single slider moved,
   or how many settings changed. Hover a step for the full list, such as
-  "Exposure: 0 → 0.5" or "Mask “Sky” edited". To keep the list to labels
+  "Exposure: 0 → 0.5" or "Mask “Sky” edited", the tool's own change first.
+  Values a tool works out for each photo, such as lens corrections, aren't
+  edits and aren't listed. To keep the list to labels
   alone, turn off **Show what each step changed** in Preferences ▸
   Extensions ▸ History; hovering a step still lists its changes.
 
@@ -33,7 +35,7 @@ steps made before then show only on the Global tab. The extension stores
 nothing of its own but the tab: it works out what changed between
 neighbouring steps and keeps only those differences while you edit.
 
-Needs Safelight 3.2.8 or later.
+Needs Safelight 3.2.9 or later.
 
 ## Development
 

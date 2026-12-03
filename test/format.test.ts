@@ -5,9 +5,10 @@ import { describe, expect, it } from "vitest";
 import { describeChange, describeStep, settingName, stepDetail } from "../src/format";
 import type { SettingChange } from "../src/diff";
 import type { ParamDescriptor } from "../src/safelight";
+import { descriptor } from "./support/fixtures";
 
 const DESCRIPTORS: Record<string, ParamDescriptor> = {
-  "toneeq.shadows": {
+  "toneeq.shadows": descriptor({
     qualifiedKey: "toneeq.shadows",
     localKey: "shadows",
     stageId: "toneeq",
@@ -15,16 +16,16 @@ const DESCRIPTORS: Record<string, ParamDescriptor> = {
     extensionName: "Tone Equalizer",
     default: 0,
     label: "Shadows",
-  },
-  "glow.radiusPx": {
+  }),
+  "glow.radiusPx": descriptor({
     qualifiedKey: "glow.radiusPx",
     localKey: "radiusPx",
     stageId: "glow",
     stageName: "Glow",
     extensionName: "Glow",
     default: 1,
-  },
-  "glow.glowAmount": {
+  }),
+  "glow.glowAmount": descriptor({
     qualifiedKey: "glow.glowAmount",
     localKey: "glowAmount",
     stageId: "glow",
@@ -32,7 +33,17 @@ const DESCRIPTORS: Record<string, ParamDescriptor> = {
     extensionName: "Glow",
     default: 1,
     label: "Glow amount",
-  },
+  }),
+  "lens.cropScale": descriptor({
+    qualifiedKey: "lens.cropScale",
+    localKey: "cropScale",
+    stageId: "lens",
+    stageName: "Lens Distortion",
+    extensionName: "Lens Correction",
+    default: 1,
+    label: "Crop scale",
+    computed: true,
+  }),
 };
 const describe_ = (key: string) => DESCRIPTORS[key];
 
@@ -113,6 +124,16 @@ describe("stepDetail", () => {
   it("counts several changes", () => {
     expect(stepDetail([param("exposure", 0, 1), param("contrast", 0, 1), param("tint", 0, 1)], describe_)).toBe("3 changes");
   });
+
+  it("leaves out an extension value first stored at its registered default", () => {
+    const changes = [bag("toneeq.shadows", undefined, 0), bag("glow.radiusPx", 1, undefined), bag("glow.glowAmount", 1, 30)];
+    expect(stepDetail(changes, describe_)).toBe("+29");
+  });
+
+  it("leaves out a value its extension works out for each photo, which is never an edit", () => {
+    const changes = [bag("lens.cropScale", 1, 1.00039), bag("glow.glowAmount", 1, 30)];
+    expect(stepDetail(changes, describe_)).toBe("+29");
+  });
 });
 
 describe("describeStep", () => {
@@ -130,5 +151,27 @@ describe("describeStep", () => {
     expect(lines).toHaveLength(13);
     expect(lines[0]).toBe("Value0: 0 → 1");
     expect(lines[12]).toBe("and 2 more");
+  });
+
+  it("lists only what moved, not extension values first stored at their default", () => {
+    const changes = [bag("toneeq.shadows", undefined, 0), bag("glow.glowAmount", 1, 30), bag("glow.radiusPx", undefined, 1)];
+    expect(describeStep(1, changes, describe_)).toBe("Glow amount: 1 → 30");
+  });
+
+  it("says nothing changed when every value was only stored at its default", () => {
+    expect(describeStep(1, [bag("toneeq.shadows", undefined, 0)], describe_)).toBe("No settings changed");
+  });
+
+  it("leaves out a value its extension works out for each photo", () => {
+    const changes = [bag("lens.cropScale", 1, 1.00039), bag("glow.glowAmount", 1, 30)];
+    expect(describeStep(1, changes, describe_)).toBe("Glow amount: 1 → 30");
+  });
+
+  it("lists the changes of the extension that made the step first, so they show past twelve", () => {
+    const changes = [...Array.from({ length: 14 }, (_, i) => param(`value${i}`, 0, 1)), bag("glow.glowAmount", 1, 30)];
+    const lines = describeStep(1, changes, describe_, "glow").split("\n");
+    expect(lines[0]).toBe("Glow amount: 1 → 30");
+    expect(lines[1]).toBe("Value0: 0 → 1");
+    expect(lines[12]).toBe("and 3 more");
   });
 });

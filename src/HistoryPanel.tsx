@@ -11,14 +11,11 @@
 import { stepChanges } from "./diff";
 import { describeStep, stepDetail } from "./format";
 import { React, api } from "./rt";
-import type { EditSnapshot, LocalHistoryView, UiTokens } from "./safelight";
+import type { EditSnapshot, LocalHistoryView } from "./safelight";
 import { useSetting, useShowChanges } from "./settings";
 
 export const TABS_CLASS = "history-panel-tabs";
 export const LIST_CLASS = "history-panel-list";
-export const ROW_CLASS = "history-panel-step";
-export const LABEL_CLASS = "history-panel-label";
-export const DETAIL_CLASS = "history-panel-detail";
 export const EMPTY_CLASS = "history-panel-empty";
 
 /** The stored tab: "global" or "local". */
@@ -31,64 +28,69 @@ const TABS = [
   { value: "local", label: "Local", title: "The steps one extension made: going to a step moves only that extension's settings" },
 ];
 
-/** The panel's look as plain CSS (the app's Tailwind build never scans an
- *  extension). `:where()` keeps every rule at zero specificity, so a stylesheet
- *  that restyles buttons wins over it. The last rule repeats core's
- *  Accessibility ▸ Larger text rule for 11 px text. */
-export function historyCss(t: UiTokens): string {
-  return `
-:where(.${TABS_CLASS}) { display: flex; flex-direction: column; gap: 0.25rem; padding: 0.25rem 0.25rem 0; }
-:where(.${LIST_CLASS}) { list-style: none; margin: 0; padding: 0.25rem; display: flex; flex-direction: column; gap: 1px; max-height: 20rem; overflow-y: auto; }
-:where(.${ROW_CLASS}) { display: flex; width: 100%; align-items: baseline; gap: 0.5rem; border-radius: 0.25rem; padding: 0.25rem 0.5rem; background-color: transparent; font-size: 11px; text-align: left; color: ${t.textSecondary}; cursor: pointer; }
-@media (hover: hover) { :where(.${ROW_CLASS}:hover) { background-color: ${t.surface3}; color: ${t.textPrimary}; } }
-:where(.${ROW_CLASS}[aria-current="step"]) { background-color: ${t.surface3}; color: ${t.textPrimary}; box-shadow: inset 2px 0 0 ${t.accent}; }
-:where(.${ROW_CLASS}[data-state="redo"]) { opacity: 0.45; }
-:where(.${LABEL_CLASS}) { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-:where(.${DETAIL_CLASS}) { flex: none; color: ${t.textMuted}; font-variant-numeric: tabular-nums; }
-:where(.${EMPTY_CLASS}) { padding: 0.5rem; font-size: 11px; color: ${t.textMuted}; }
-html.sl-larger-text .${ROW_CLASS}, html.sl-larger-text .${EMPTY_CLASS} { font-size: 13px !important; line-height: 1.45 !important; }
+/** The panel's layout as plain CSS (the app's Tailwind build never scans an
+ *  extension); core's Panel gives the inset, and the kit's List, ListRow and
+ *  Text carry its type and colours. `:where()` keeps every rule at zero
+ *  specificity. */
+export const HISTORY_CSS = `
+:where(.${TABS_CLASS}) { display: flex; flex-direction: column; gap: 0.25rem; margin-block: 0 0.5rem; }
+:where(.${LIST_CLASS}) { max-height: 20rem; overflow-y: auto; }
 `;
-}
+
+/** The dock panel's title. Core's Panel under the same title draws no header of
+ *  its own, only the inset every core panel's content takes. */
+export const PANEL_TITLE = "History";
 
 export function HistoryPanel() {
+  const { Panel } = api.components;
+  return (
+    <Panel title={PANEL_TITLE}>
+      <HistoryBody />
+    </Panel>
+  );
+}
+
+function HistoryBody() {
   const useDevelopStore = api.stores.useDevelopStore;
   const history = useDevelopStore((s) => s.history);
   const editError = useDevelopStore((s) => s.editError);
   const tab = useSetting<Tab>(TAB_KEY, "global");
   const { SegmentedControl } = api.ui;
 
-  if (editError) return <div className={EMPTY_CLASS}>This photo's history couldn't be read.</div>;
-  if (history.length === 0) return <div className={EMPTY_CLASS}>No photo open</div>;
+  if (editError) return <Empty>This photo's history couldn't be read.</Empty>;
+  if (history.length === 0) return <Empty>No photo open</Empty>;
 
   return (
-    <div>
+    <>
       <div className={TABS_CLASS}>
         <SegmentedControl size="sm" value={tab} onChange={(value) => api.settings.set(TAB_KEY, value)} options={TABS} />
         {tab === "local" && <LocalPicker />}
       </div>
       {tab === "local" ? <LocalSteps history={history} /> : <GlobalSteps history={history} />}
-    </div>
+    </>
   );
 }
 
 function GlobalSteps({ history }: { history: readonly EditSnapshot[] }) {
   const historyIndex = api.stores.useDevelopStore((s) => s.historyIndex);
   const goToHistory = api.stores.useDevelopStore((s) => s.goToHistory);
-  const shownRef = useKeptInView(history, historyIndex);
+  const listRef = useKeptInView([history, historyIndex]);
+  const { List } = api.ui;
   return (
-    <ol className={LIST_CLASS} aria-label="Edit history">
-      {history.map((step, i) => (
-        <StepRow
-          key={i}
-          ref={i === historyIndex ? shownRef : undefined}
-          history={history}
-          index={i}
-          label={step.label}
-          state={i === historyIndex ? "current" : i > historyIndex ? "redo" : undefined}
-          onClick={() => goToHistory(i)}
-        />
-      ))}
-    </ol>
+    <div ref={listRef} className={LIST_CLASS}>
+      <List ariaLabel="Edit history">
+        {history.map((step, i) => (
+          <StepRow
+            key={i}
+            history={history}
+            index={i}
+            label={step.label}
+            state={i === historyIndex ? "current" : i > historyIndex ? "redo" : undefined}
+            onClick={() => goToHistory(i)}
+          />
+        ))}
+      </List>
+    </div>
   );
 }
 
@@ -113,51 +115,63 @@ function LocalPicker() {
 function LocalSteps({ history }: { history: readonly EditSnapshot[] }) {
   const local = api.develop.useLocalHistory(api.develop.useChosenHistorySource());
   const goToLocalHistory = api.stores.useDevelopStore((s) => s.goToLocalHistory);
-  const shownRef = useKeptInView(local, local?.cursor);
-  if (!local) return <div className={EMPTY_CLASS}>No extension has changed this photo yet</div>;
+  const listRef = useKeptInView([local, local?.cursor]);
+  const { List } = api.ui;
+  if (!local) return <Empty>No extension has changed this photo yet</Empty>;
   const go = (position: number) => void goToLocalHistory(local.source, position);
   return (
-    <ol className={LIST_CLASS} aria-label={`${local.name} history`}>
-      <StepRow
-        ref={local.cursor === -1 ? shownRef : undefined}
-        history={history}
-        index={0}
-        label={history[0].label}
-        title={`${local.name} before its first step`}
-        state={local.cursor === -1 ? "current" : undefined}
-        onClick={() => go(-1)}
-      />
-      {local.steps.map((step, i) => (
+    <div ref={listRef} className={LIST_CLASS}>
+      <List ariaLabel={`${local.name} history`}>
         <StepRow
-          key={step.index}
-          ref={i === local.cursor ? shownRef : undefined}
           history={history}
-          index={step.index}
-          label={step.label}
-          state={localState(local, i)}
-          onClick={() => go(i)}
+          index={0}
+          label={history[0].label}
+          title={`${local.name} before its first step`}
+          state={local.cursor === -1 ? "current" : undefined}
+          onClick={() => go(-1)}
         />
-      ))}
-    </ol>
+        {local.steps.map((step, i) => (
+          <StepRow
+            key={step.index}
+            history={history}
+            index={step.index}
+            label={step.label}
+            state={localState(local, i)}
+            onClick={() => go(i)}
+          />
+        ))}
+      </List>
+    </div>
   );
 }
 
 const localState = (local: LocalHistoryView, i: number): RowState =>
   i === local.cursor ? "current" : i > local.cursor ? "redo" : undefined;
 
-/** A ref for the shown step's row, scrolled into view whenever `list` or `shown` change. */
-function useKeptInView(list: unknown, shown: unknown): React.RefObject<HTMLButtonElement | null> {
-  const shownRef = React.useRef<HTMLButtonElement>(null);
+/** A ref for the list holding the shown step, whose row is scrolled into view
+ *  whenever `deps` change. */
+function useKeptInView(deps: React.DependencyList): React.RefObject<HTMLDivElement | null> {
+  const listRef = React.useRef<HTMLDivElement>(null);
   React.useEffect(() => {
-    shownRef.current?.scrollIntoView({ block: "nearest" });
-  }, [list, shown]);
-  return shownRef;
+    listRef.current?.querySelector('[aria-current="step"]')?.scrollIntoView({ block: "nearest" });
+  }, deps);
+  return listRef;
+}
+
+function Empty({ children }: { children: string }) {
+  const { Text } = api.ui;
+  return (
+    <div className={EMPTY_CLASS}>
+      <Text tone="muted" size="sm">
+        {children}
+      </Text>
+    </div>
+  );
 }
 
 /** A step: its label, what it changed beside it, and the changes in full on
  *  hover (or `title` in their place). */
 function StepRow({
-  ref,
   history,
   index,
   label,
@@ -165,7 +179,6 @@ function StepRow({
   state,
   onClick,
 }: {
-  ref?: React.Ref<HTMLButtonElement>;
   history: readonly EditSnapshot[];
   index: number;
   label: string;
@@ -173,22 +186,20 @@ function StepRow({
   state: RowState;
   onClick: () => void;
 }) {
+  const { ListRow } = api.ui;
   const showChanges = useShowChanges();
   const describe = (key: string) => api.params.get(key);
   const changes = stepChanges(history, index);
+  const source = history[index]?.source;
   return (
-    <li>
-      <button
-        ref={ref}
-        className={ROW_CLASS}
-        aria-current={state === "current" ? "step" : undefined}
-        data-state={state === "redo" ? "redo" : undefined}
-        title={title ?? describeStep(index, changes, describe)}
-        onClick={onClick}
-      >
-        <span className={LABEL_CLASS}>{label}</span>
-        {showChanges && <span className={DETAIL_CLASS}>{stepDetail(changes, describe)}</span>}
-      </button>
-    </li>
+    <ListRow
+      label={label}
+      detail={showChanges ? stepDetail(changes, describe, source) : undefined}
+      current={state === "current"}
+      aria-current={state === "current" ? "step" : undefined}
+      dimmed={state === "redo"}
+      title={title ?? describeStep(index, changes, describe, source)}
+      onClick={onClick}
+    />
   );
 }
