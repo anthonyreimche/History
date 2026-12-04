@@ -189,16 +189,17 @@ function StepRow({
   const { ListRow } = api.ui;
   const showChanges = useShowChanges();
   const describe = (key: string) => api.params.get(key);
+  const format = "format" in api.params ? api.params.format : undefined;
   const changes = stepChanges(history, index);
   const source = history[index]?.source;
   return (
     <ListRow
       label={label}
-      detail={showChanges ? stepDetail(changes, describe, source) : undefined}
+      detail={showChanges ? stepDetail(changes, describe, source, format) : undefined}
       current={state === "current"}
       aria-current={state === "current" ? "step" : undefined}
       dimmed={state === "redo"}
-      title={title ?? describeStep(index, changes, describe, source)}
+      title={title ?? describeStep(index, changes, describe, source, format)}
       onClick={onClick}
     />
   );

@@ -129,6 +129,29 @@ describe("HistoryPanel", () => {
     expect(rows()[1].title).toBe("Tone Equalizer › Shadows: 0 → 12");
   });
 
+  it("shows extension values in their slider's units where core can say them (Safelight 3.2.10)", () => {
+    const detail = descriptor({
+      qualifiedKey: "local-contrast.lightness.detail",
+      localKey: "detail",
+      stageId: "local-contrast.lightness",
+      stageName: "Local Contrast",
+      extensionName: "Local Contrast",
+      default: 1,
+      label: "Detail",
+    });
+    const history = [snapshot("Original"), snapshot("Detail", {}, { "local-contrast.lightness.detail": 1.75 })];
+    const descriptors = { "local-contrast.lightness.detail": detail };
+    const format = (_key: string, value: number, options?: { change?: boolean }) =>
+      options?.change ? `+${Math.round(value * 100)}` : String(Math.round(value * 100 + 100));
+    mount({ history, descriptors, format });
+    expect(detailOf(rows()[1])).toBe("+75");
+    expect(rows()[1].title).toBe("Local Contrast › Detail: 200 → 275");
+    cleanup();
+    mount({ history, descriptors });
+    expect(detailOf(rows()[1])).toBe("+0.75");
+    expect(rows()[1].title).toBe("Local Contrast › Detail: 1 → 1.75");
+  });
+
   it("lists the changes of the extension that made a step first, leaving out values it works out per photo", () => {
     const glow = descriptor({
       qualifiedKey: "glow.glowAmount",

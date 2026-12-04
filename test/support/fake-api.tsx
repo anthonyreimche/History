@@ -33,7 +33,7 @@ type FakeMembers = Pick<
 > & {
   ui: Pick<SafelightAPI["ui"], "SegmentedControl" | "Select" | "List" | "ListRow" | "Text">;
   components: Pick<SafelightAPI["components"], "Panel">;
-  params: Pick<SafelightAPI["params"], "get">;
+  params: Pick<SafelightAPI["params"], "get"> & Partial<Pick<SafelightAPI["params"], "format">>;
   stores: Pick<SafelightAPI["stores"], "useDevelopStore">;
   develop: Pick<
     SafelightAPI["develop"],
@@ -89,6 +89,7 @@ export function fakeApi({
   descriptors = {},
   settings = {},
   names = {},
+  format,
 }: {
   history?: EditSnapshot[];
   at?: number;
@@ -96,6 +97,8 @@ export function fakeApi({
   settings?: Record<string, unknown>;
   /** Extension names by id; an id without one is shown as itself. */
   names?: Record<string, string>;
+  /** api.params.format, which cores before Safelight 3.2.10 don't have. */
+  format?: SafelightAPI["params"]["format"];
 } = {}): Rig {
   const moves: number[] = [];
   const localMoves: [string, number][] = [];
@@ -154,8 +157,14 @@ export function fakeApi({
         </select>
       ),
       List: ({ ariaLabel, children }) => <ol aria-label={ariaLabel}>{children}</ol>,
-      ListRow: ({ label, detail, current, dimmed, ...button }) => (
-        <li data-row="" data-current={current ? "" : undefined} data-dimmed={dimmed ? "" : undefined}>
+      ListRow: ({ label, detail, current, dimmed, onMouseEnter, onMouseLeave, ...button }) => (
+        <li
+          data-row=""
+          data-current={current ? "" : undefined}
+          data-dimmed={dimmed ? "" : undefined}
+          onMouseEnter={onMouseEnter}
+          onMouseLeave={onMouseLeave}
+        >
           <button type="button" {...button}>
             <span data-part="label">{label}</span>
             {detail != null && <span data-part="detail">{detail}</span>}
@@ -171,7 +180,7 @@ export function fakeApi({
     components: {
       Panel: ({ title, children }) => <div data-panel={title}>{children}</div>,
     },
-    params: { get: (key) => descriptors[key] },
+    params: { get: (key) => descriptors[key], ...(format && { format }) },
     stores: { useDevelopStore: develop as unknown as SafelightAPI["stores"]["useDevelopStore"] },
     develop: {
       useLocalHistory: (source) => {

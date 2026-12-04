@@ -7,9 +7,12 @@
 // line per change when it is hovered.
 
 import { sameValue, type SettingChange, type StepChange } from "./diff";
-import type { ParamDescriptor } from "./safelight";
+import type { ParamDescriptor, ParamFormatOptions, SafelightAPI } from "./safelight";
 
 export type DescribeParam = (qualifiedKey: string) => ParamDescriptor | undefined;
+/** api.params.format: an extension value in its slider's units. Cores before
+ *  Safelight 3.2.10 have none, and the stored value shows. */
+export type FormatParam = SafelightAPI["params"]["format"];
 
 const MOST_LINES = 12;
 const ACRONYMS = new Set(["hsl", "nr", "wb", "ev", "lut", "rgb", "ca"]);
@@ -62,34 +65,50 @@ function effective(changes: readonly StepChange[], describe: DescribeParam, sour
   return [...edits.filter(isOwn), ...edits.filter((change) => !isOwn(change))];
 }
 
-/** A plain value as shown, or null for a curve, crop or other compound value. */
-function shown(value: unknown): string | null {
+/** A plain value as shown, or null for a curve, crop or other compound value.
+ *  `unitsOf` shows a number in its slider's units. */
+function shown(value: unknown, unitsOf?: (value: number) => string): string | null {
   if (value === undefined || value === null) return "—";
-  if (typeof value === "number") return String(Math.round(value * 100) / 100);
+  if (typeof value === "number") return unitsOf ? unitsOf(value) : String(Math.round(value * 100) / 100);
   if (typeof value === "boolean") return value ? "On" : "Off";
   if (typeof value === "string" && value.length <= 24) return value;
   return null;
 }
 
-export function describeChange(change: StepChange, describe: DescribeParam): string {
+/** How `format` shows a change's numbers, for an extension value whose
+ *  extension is still installed to say how its slider shows them. */
+function formatterOf(change: SettingChange, describe: DescribeParam, format?: FormatParam) {
+  if (!format || change.kind !== "bag" || !describe(change.key)) return undefined;
+  return (value: number, options?: ParamFormatOptions) => format(change.key, value, options);
+}
+
+export function describeChange(change: StepChange, describe: DescribeParam, format?: FormatParam): string {
   if (change.kind === "mask") {
     const mask = change.name ? `Mask “${change.name}”` : "Mask";
     return `${mask} ${change.change}`;
   }
   const name = settingName(change, describe);
-  const [before, after] = values(change, describe).map(shown);
+  const unitsOf = formatterOf(change, describe, format);
+  const [before, after] = values(change, describe).map((value) => shown(value, unitsOf));
   return before === null || after === null ? `${name} edited` : `${name}: ${before} → ${after}`;
 }
 
 /** Beside a step's label: how far a single number moved, or how many things changed. */
-export function stepDetail(stepChanges: readonly StepChange[], describe: DescribeParam, source?: string): string {
+export function stepDetail(
+  stepChanges: readonly StepChange[],
+  describe: DescribeParam,
+  source?: string,
+  format?: FormatParam,
+): string {
   const changes = effective(stepChanges, describe, source);
   if (changes.length > 1) return `${changes.length} changes`;
   const [change] = changes;
   if (!change || change.kind === "mask") return "";
   const [before, after] = values(change, describe);
   if (typeof after !== "number") return "";
-  if (typeof before !== "number") return shown(after) ?? "";
+  const unitsOf = formatterOf(change, describe, format);
+  if (typeof before !== "number") return shown(after, unitsOf) ?? "";
+  if (unitsOf) return unitsOf(after - before, { change: true });
   const moved = Math.round((after - before) * 100) / 100;
   return moved > 0 ? `+${moved}` : String(moved);
 }
@@ -101,11 +120,12 @@ export function describeStep(
   stepChanges: readonly StepChange[],
   describe: DescribeParam,
   source?: string,
+  format?: FormatParam,
 ): string {
   if (index === 0) return "The photo as opened";
   const changes = effective(stepChanges, describe, source);
   if (changes.length === 0) return "No settings changed";
-  const lines = changes.slice(0, MOST_LINES).map((change) => describeChange(change, describe));
+  const lines = changes.slice(0, MOST_LINES).map((change) => describeChange(change, describe, format));
   if (changes.length > MOST_LINES) lines.push(`and ${changes.length - MOST_LINES} more`);
   return lines.join("\n");
 }
