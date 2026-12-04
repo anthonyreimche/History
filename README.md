@@ -25,8 +25,11 @@ On the Global tab:
   alone, turn off **Show what each step changed** in Preferences ▸
   Extensions ▸ History; hovering a step still lists its changes.
 
-The tab you pick is remembered. Masks move as a whole on the Local tab: going
-back on Basic after it changed a mask's exposure puts that mask back as it was.
+The tab you pick is remembered. In a mask the extension didn't add, a local
+step takes back only that extension's own settings: going back on Basic after
+it changed a mask's exposure puts the exposure back and keeps the mask, with
+its opacity and any other tool's later changes. A mask the extension added or
+removed itself goes or comes back whole.
 
 Both lists are the photo's own undo history, so they agree with Undo and Redo,
 the keyboard shortcuts and other windows, and keep as many steps as Safelight
