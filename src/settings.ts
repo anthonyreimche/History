@@ -10,6 +10,7 @@ import { React, api } from "./rt";
 import type { SettingsContribution } from "./safelight";
 
 export const SHOW_CHANGES_KEY = "showChanges";
+export const PREVIEW_ON_HOVER_KEY = "previewOnHover";
 
 export const HISTORY_SETTINGS: SettingsContribution = {
   title: "History",
@@ -21,6 +22,13 @@ export const HISTORY_SETTINGS: SettingsContribution = {
       type: "boolean",
       default: true,
     },
+    {
+      key: PREVIEW_ON_HOVER_KEY,
+      label: "Preview a step on hover",
+      hint: "Pointing at a step in the Global tab shows the photo as it was then, and moving off puts the current edit back. Nothing in the photo or its history changes.",
+      type: "boolean",
+      default: true,
+    },
   ],
 };
 
@@ -28,6 +36,11 @@ export const HISTORY_SETTINGS: SettingsContribution = {
  *  Preferences toggle as it is flipped in any window. */
 export function useShowChanges(): boolean {
   return useSetting(SHOW_CHANGES_KEY, true);
+}
+
+/** Whether pointing at a step previews it, following the Preferences toggle. */
+export function usePreviewOnHover(): boolean {
+  return useSetting(PREVIEW_ON_HOVER_KEY, true);
 }
 
 /** One of the extension's stored values, followed as it changes in any window. */

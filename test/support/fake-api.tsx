@@ -25,7 +25,13 @@ import type {
 
 export { snapshot } from "./fixtures";
 
-type FakeDevelop = Pick<DevelopState, "history" | "historyIndex" | "editError" | "goToHistory" | "goToLocalHistory">;
+type FakeDevelop = Pick<
+  DevelopState,
+  "history" | "historyIndex" | "editError" | "goToHistory" | "goToLocalHistory" | "setPreviewParams"
+>;
+
+/** One setPreviewParams call: the params and bag it was given, null when it cleared. */
+export type PreviewCall = { params: unknown; paramBag: unknown; options: unknown } | null;
 
 type FakeMembers = Pick<
   SafelightAPI,
@@ -48,6 +54,10 @@ export interface Rig {
   moves: number[];
   /** Every goToLocalHistory call, in order. */
   localMoves: [source: string, position: number][];
+  /** Every setPreviewParams call, in order, null for a clear. */
+  previews: PreviewCall[];
+  /** Every preview, clear and go-to call in one sequence: "preview", "clear", "go:N". */
+  order: string[];
   /** What chooseHistorySource picked, null when following the latest. */
   pin: UseBoundStore<StoreApi<{ pin: string | null }>>;
   panels: PanelContribution[];
@@ -102,6 +112,8 @@ export function fakeApi({
 } = {}): Rig {
   const moves: number[] = [];
   const localMoves: [string, number][] = [];
+  const previews: PreviewCall[] = [];
+  const order: string[] = [];
   const pin = create<{ pin: string | null }>()(() => ({ pin: null }));
   const nameOf = (id: string) => names[id] ?? id;
   const panels: PanelContribution[] = [];
@@ -115,9 +127,14 @@ export function fakeApi({
     editError: null,
     goToHistory: (index) => {
       moves.push(index);
+      order.push(`go:${index}`);
       set((s) => (Number.isInteger(index) && index >= 0 && index < s.history.length ? { historyIndex: index } : {}));
     },
     goToLocalHistory: async (source, position) => void localMoves.push([source, position]),
+    setPreviewParams: (params, paramBag, options) => {
+      previews.push(params ? { params, paramBag, options } : null);
+      order.push(params ? "preview" : "clear");
+    },
   }));
   const members: FakeMembers = {
     version: 1,
@@ -210,6 +227,8 @@ export function fakeApi({
     develop,
     moves,
     localMoves,
+    previews,
+    order,
     pin,
     panels,
     stylesheets,

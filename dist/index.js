@@ -131,7 +131,7 @@ function b(e) {
 }
 //#endregion
 //#region src/settings.ts
-var x = "showChanges", S = {
+var x = "showChanges", S = "previewOnHover", C = {
 	title: "History",
 	fields: [{
 		key: x,
@@ -139,17 +139,38 @@ var x = "showChanges", S = {
 		hint: "Beside each step: how far a slider moved, or how many settings changed, such as “602 changes”. Hovering a step lists them either way.",
 		type: "boolean",
 		default: !0
+	}, {
+		key: S,
+		label: "Preview a step on hover",
+		hint: "Pointing at a step in the Global tab shows the photo as it was then, and moving off puts the current edit back. Nothing in the photo or its history changes.",
+		type: "boolean",
+		default: !0
 	}]
 };
-function C() {
-	return w(x, !0);
+function w() {
+	return E(x, !0);
 }
-function w(e, t) {
+function T() {
+	return E(S, !0);
+}
+function E(e, t) {
 	return v.useSyncExternalStore((t) => y.settings.onChange((n) => n === e && t()), () => y.settings.get(e, t));
 }
 //#endregion
 //#region src/HistoryPanel.tsx
-var T = "history-panel-tabs", E = "history-panel-list", D = "history-panel-empty", O = [{
+var D = "history-panel-tabs", O = "history-panel-list", k = "history-panel-empty", A = 60, j = [
+	"ArrowUp",
+	"ArrowDown",
+	"Home",
+	"End"
+];
+function M(e) {
+	if (e.ctrlKey || e.metaKey || e.altKey || e.shiftKey || !j.includes(e.key)) return;
+	e.preventDefault(), e.stopPropagation();
+	let t = [...e.currentTarget.querySelectorAll("li > button")], n = t.indexOf(document.activeElement), r = t.length - 1;
+	t[e.key === "Home" ? 0 : e.key === "End" ? r : Math.min(r, Math.max(0, n + (e.key === "ArrowDown" ? 1 : -1)))]?.focus();
+}
+var N = [{
 	value: "global",
 	label: "Global",
 	title: "The photo's whole history: going to a step undoes or redoes every tool"
@@ -157,38 +178,72 @@ var T = "history-panel-tabs", E = "history-panel-list", D = "history-panel-empty
 	value: "local",
 	label: "Local",
 	title: "The steps one extension made: going to a step moves only that extension's settings"
-}], k = `
-:where(.${T}) { display: flex; flex-direction: column; gap: 0.25rem; margin-block: 0 0.5rem; }
-:where(.${E}) { max-height: 20rem; overflow-y: auto; }
-`, A = "History";
-function j() {
+}], P = `
+:where(.${D}) { display: flex; flex-direction: column; gap: 0.25rem; margin-block: 0 0.5rem; }
+:where(.${O}) { max-height: 20rem; overflow-y: auto; }
+`, F = "History";
+function I() {
 	let { Panel: e } = y.components;
-	return /* @__PURE__ */ v.createElement(e, { title: A }, /* @__PURE__ */ v.createElement(M, null));
+	return /* @__PURE__ */ v.createElement(e, { title: F }, /* @__PURE__ */ v.createElement(L, null));
 }
-function M() {
-	let e = y.stores.useDevelopStore, t = e((e) => e.history), n = e((e) => e.editError), r = w("tab", "global"), { SegmentedControl: i } = y.ui;
-	return n ? /* @__PURE__ */ v.createElement(R, null, "This photo's history couldn't be read.") : t.length === 0 ? /* @__PURE__ */ v.createElement(R, null, "No photo open") : /* @__PURE__ */ v.createElement(v.Fragment, null, /* @__PURE__ */ v.createElement("div", { className: T }, /* @__PURE__ */ v.createElement(i, {
+function L() {
+	let e = y.stores.useDevelopStore, t = e((e) => e.history), n = e((e) => e.editError), r = E("tab", "global"), { SegmentedControl: i } = y.ui;
+	return n ? /* @__PURE__ */ v.createElement(W, null, "This photo's history couldn't be read.") : t.length === 0 ? /* @__PURE__ */ v.createElement(W, null, "No photo open") : /* @__PURE__ */ v.createElement(v.Fragment, null, /* @__PURE__ */ v.createElement("div", { className: D }, /* @__PURE__ */ v.createElement(i, {
 		size: "sm",
 		value: r,
 		onChange: (e) => y.settings.set("tab", e),
-		options: O
-	}), r === "local" && /* @__PURE__ */ v.createElement(P, null)), r === "local" ? /* @__PURE__ */ v.createElement(F, { history: t }) : /* @__PURE__ */ v.createElement(N, { history: t }));
+		options: N
+	}), r === "local" && /* @__PURE__ */ v.createElement(B, null)), r === "local" ? /* @__PURE__ */ v.createElement(V, { history: t }) : /* @__PURE__ */ v.createElement(R, { history: t }));
 }
-function N({ history: e }) {
-	let t = y.stores.useDevelopStore((e) => e.historyIndex), n = y.stores.useDevelopStore((e) => e.goToHistory), r = L([e, t]), { List: i } = y.ui;
+function R({ history: e }) {
+	let t = y.stores.useDevelopStore((e) => e.historyIndex), n = y.stores.useDevelopStore((e) => e.goToHistory), r = U([e, t]), i = z(e), { List: a } = y.ui;
 	return /* @__PURE__ */ v.createElement("div", {
 		ref: r,
-		className: E
-	}, /* @__PURE__ */ v.createElement(i, { ariaLabel: "Edit history" }, e.map((r, i) => /* @__PURE__ */ v.createElement(z, {
-		key: i,
+		className: O,
+		"data-own-keys": j.join(" "),
+		onKeyDown: M
+	}, /* @__PURE__ */ v.createElement(a, { ariaLabel: "Edit history" }, e.map((r, a) => /* @__PURE__ */ v.createElement(G, {
+		key: a,
 		history: e,
-		index: i,
+		index: a,
 		label: r.label,
-		state: i === t ? "current" : i > t ? "redo" : void 0,
-		onClick: () => n(i)
+		state: a === t ? "current" : a > t ? "redo" : void 0,
+		onClick: () => {
+			i.clear(), n(a);
+		},
+		onMouseEnter: (e) => i.enter(a, e),
+		onMouseLeave: i.leave,
+		onFocus: () => i.show(a),
+		onBlur: i.leave
 	}))));
 }
-function P() {
+function z(e) {
+	let t = T(), n = v.useRef(!1), r = v.useRef(void 0), i = v.useRef(void 0), a = v.useCallback(() => {
+		clearTimeout(r.current), clearTimeout(i.current), n.current && (n.current = !1, y.stores.useDevelopStore.getState().setPreviewParams(null));
+	}, []);
+	v.useEffect(() => a, [
+		e,
+		t,
+		a
+	]);
+	let o = (a) => {
+		t && (clearTimeout(i.current), clearTimeout(r.current), r.current = setTimeout(() => {
+			let t = e[a];
+			n.current = !0, y.stores.useDevelopStore.getState().setPreviewParams(t.params, t.paramBag, { exact: !0 });
+		}, 90));
+	};
+	return {
+		show: o,
+		enter: (e, t) => {
+			t.buttons === 0 && o(e);
+		},
+		leave: () => {
+			clearTimeout(r.current), clearTimeout(i.current), n.current && (i.current = setTimeout(a, A));
+		},
+		clear: a
+	};
+}
+function B() {
 	let { Select: e } = y.ui, t = y.develop.useHistorySources(), n = y.develop.useLocalHistory(y.develop.useChosenHistorySource());
 	if (!n) return null;
 	let r = t.some((e) => e.id === n.source) ? t : [{
@@ -206,66 +261,72 @@ function P() {
 		}))
 	});
 }
-function F({ history: e }) {
-	let t = y.develop.useLocalHistory(y.develop.useChosenHistorySource()), n = y.stores.useDevelopStore((e) => e.goToLocalHistory), r = L([t, t?.cursor]), { List: i } = y.ui;
-	if (!t) return /* @__PURE__ */ v.createElement(R, null, "No extension has changed this photo yet");
+function V({ history: e }) {
+	let t = y.develop.useLocalHistory(y.develop.useChosenHistorySource()), n = y.stores.useDevelopStore((e) => e.goToLocalHistory), r = U([t, t?.cursor]), { List: i } = y.ui;
+	if (!t) return /* @__PURE__ */ v.createElement(W, null, "No extension has changed this photo yet");
 	let a = (e) => void n(t.source, e);
 	return /* @__PURE__ */ v.createElement("div", {
 		ref: r,
-		className: E
-	}, /* @__PURE__ */ v.createElement(i, { ariaLabel: `${t.name} history` }, /* @__PURE__ */ v.createElement(z, {
+		className: O,
+		"data-own-keys": j.join(" "),
+		onKeyDown: M
+	}, /* @__PURE__ */ v.createElement(i, { ariaLabel: `${t.name} history` }, /* @__PURE__ */ v.createElement(G, {
 		history: e,
 		index: 0,
 		label: e[0].label,
 		title: `${t.name} before its first step`,
 		state: t.cursor === -1 ? "current" : void 0,
 		onClick: () => a(-1)
-	}), t.steps.map((n, r) => /* @__PURE__ */ v.createElement(z, {
+	}), t.steps.map((n, r) => /* @__PURE__ */ v.createElement(G, {
 		key: n.index,
 		history: e,
 		index: n.index,
 		label: n.label,
-		state: I(t, r),
+		state: H(t, r),
 		onClick: () => a(r)
 	}))));
 }
-var I = (e, t) => t === e.cursor ? "current" : t > e.cursor ? "redo" : void 0;
-function L(e) {
+var H = (e, t) => t === e.cursor ? "current" : t > e.cursor ? "redo" : void 0;
+function U(e) {
 	let t = v.useRef(null);
 	return v.useEffect(() => {
 		t.current?.querySelector("[aria-current=\"step\"]")?.scrollIntoView({ block: "nearest" });
 	}, e), t;
 }
-function R({ children: e }) {
+function W({ children: e }) {
 	let { Text: t } = y.ui;
-	return /* @__PURE__ */ v.createElement("div", { className: D }, /* @__PURE__ */ v.createElement(t, {
+	return /* @__PURE__ */ v.createElement("div", { className: k }, /* @__PURE__ */ v.createElement(t, {
 		tone: "muted",
 		size: "sm"
 	}, e));
 }
-function z({ history: e, index: t, label: r, title: i, state: a, onClick: o }) {
-	let { ListRow: s } = y.ui, c = C(), l = (e) => y.params.get(e), u = "format" in y.params ? y.params.format : void 0, d = n(e, t), f = e[t]?.source;
-	return /* @__PURE__ */ v.createElement(s, {
+function G({ history: e, index: t, label: r, title: i, state: a, onClick: o, onMouseEnter: s, onMouseLeave: c, onFocus: l, onBlur: u }) {
+	let { ListRow: d } = y.ui, f = w(), p = (e) => y.params.get(e), m = "format" in y.params ? y.params.format : void 0, h = n(e, t), b = e[t]?.source;
+	return /* @__PURE__ */ v.createElement(d, {
 		label: r,
-		detail: c ? g(d, l, f, u) : void 0,
+		detail: f ? g(h, p, b, m) : void 0,
 		current: a === "current",
 		"aria-current": a === "current" ? "step" : void 0,
 		dimmed: a === "redo",
-		title: i ?? _(t, d, l, f, u),
-		onClick: o
+		title: i ?? _(t, h, p, b, m),
+		onClick: o,
+		onMouseEnter: s,
+		onMouseLeave: c,
+		onFocus: l,
+		onBlur: u
 	});
 }
 //#endregion
 //#region src/index.tsx
-var B = "history", V = `${B}.panel`, H = `${B}.styles`;
-function U(e) {
+var K = "history", q = `${K}.panel`, J = `${K}.styles`;
+function Y(e) {
 	b(e), e.registerStylesheet({
-		id: H,
-		css: k
-	}), e.registerSettings(S), e.registerPanel({
-		id: V,
-		title: A,
-		component: j,
+		id: J,
+		css: P
+	}), e.registerSettings(C), e.registerPanel({
+		id: q,
+		title: F,
+		component: I,
 		defaultDock: {
 			module: "develop",
 			direction: "left",
@@ -277,6 +338,6 @@ function U(e) {
 	});
 }
 //#endregion
-export { B as EXTENSION_ID, V as PANEL_ID, H as STYLESHEET_ID, U as activate };
+export { K as EXTENSION_ID, q as PANEL_ID, J as STYLESHEET_ID, Y as activate };
 
 //# sourceMappingURL=index.js.map

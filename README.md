@@ -17,6 +17,11 @@ On the Global tab:
 - **The steps after it stay**, dimmed, so you can go forward again, until you
   make a new change. That change starts a new step and drops the dimmed ones,
   as Undo and Redo always do.
+- **Preview a step:** point at it, or move to it with the keyboard. The photo
+  shows as it was after that step, and moving off puts your current edit back. Nothing in the photo or its
+  history changes, and clicking still goes to the step. The Local tab doesn't
+  preview. Turn it off with **Preview a step on hover** in Preferences ▸
+  Extensions ▸ History.
 - **What each step changed** shows beside it: how far a single slider moved,
   or how many settings changed. Hover a step for the full list, such as
   "Exposure: 0 → 0.5" or "Mask “Sky” edited", the tool's own change first.
@@ -38,7 +43,7 @@ steps made before then show only on the Global tab. The extension stores
 nothing of its own but the tab: it works out what changed between
 neighbouring steps and keeps only those differences while you edit.
 
-Needs Safelight 3.2.9 or later.
+Needs Safelight 3.2.10 or later.
 
 ## Development
 

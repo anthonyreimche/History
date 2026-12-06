@@ -12,11 +12,36 @@ import { stepChanges } from "./diff";
 import { describeStep, stepDetail } from "./format";
 import { React, api } from "./rt";
 import type { EditSnapshot, LocalHistoryView } from "./safelight";
-import { useSetting, useShowChanges } from "./settings";
+import { usePreviewOnHover, useSetting, useShowChanges } from "./settings";
 
 export const TABS_CLASS = "history-panel-tabs";
 export const LIST_CLASS = "history-panel-list";
 export const EMPTY_CLASS = "history-panel-empty";
+
+/** How long the pointer rests on a step before it is previewed, so sweeping down
+ *  the list doesn't render every step it crosses. */
+export const PREVIEW_DELAY_MS = 90;
+/** How long after leaving a step before the live edit is put back: moving to the
+ *  next step cancels it, so the live edit never shows in between. */
+const RESTORE_DELAY_MS = 60;
+
+/** The keys the list keeps from the app's shortcuts, whose ↑/↓ would otherwise
+ *  step to another photo while focus walks the rows. */
+const LIST_KEYS = ["ArrowUp", "ArrowDown", "Home", "End"];
+
+/** ↑/↓ move focus to the next or previous row, Home/End to the first or last,
+ *  and the app never sees them. */
+function moveFocusInList(event: React.KeyboardEvent<HTMLDivElement>) {
+  if (event.ctrlKey || event.metaKey || event.altKey || event.shiftKey || !LIST_KEYS.includes(event.key)) return;
+  event.preventDefault();
+  event.stopPropagation();
+  const rows = [...event.currentTarget.querySelectorAll<HTMLButtonElement>("li > button")];
+  const at = rows.indexOf(document.activeElement as HTMLButtonElement);
+  const last = rows.length - 1;
+  const next =
+    event.key === "Home" ? 0 : event.key === "End" ? last : Math.min(last, Math.max(0, at + (event.key === "ArrowDown" ? 1 : -1)));
+  rows[next]?.focus();
+}
 
 /** The stored tab: "global" or "local". */
 export const TAB_KEY = "tab";
@@ -75,9 +100,10 @@ function GlobalSteps({ history }: { history: readonly EditSnapshot[] }) {
   const historyIndex = api.stores.useDevelopStore((s) => s.historyIndex);
   const goToHistory = api.stores.useDevelopStore((s) => s.goToHistory);
   const listRef = useKeptInView([history, historyIndex]);
+  const preview = useStepPreview(history);
   const { List } = api.ui;
   return (
-    <div ref={listRef} className={LIST_CLASS}>
+    <div ref={listRef} className={LIST_CLASS} data-own-keys={LIST_KEYS.join(" ")} onKeyDown={moveFocusInList}>
       <List ariaLabel="Edit history">
         {history.map((step, i) => (
           <StepRow
@@ -86,12 +112,64 @@ function GlobalSteps({ history }: { history: readonly EditSnapshot[] }) {
             index={i}
             label={step.label}
             state={i === historyIndex ? "current" : i > historyIndex ? "redo" : undefined}
-            onClick={() => goToHistory(i)}
+            onClick={() => {
+              preview.clear();
+              goToHistory(i);
+            }}
+            onMouseEnter={(e) => preview.enter(i, e)}
+            onMouseLeave={preview.leave}
+            onFocus={() => preview.show(i)}
+            onBlur={preview.leave}
           />
         ))}
       </List>
     </div>
   );
+}
+
+/** Previewing a step as the pointer rests on it or its row takes keyboard focus:
+ *  the photo as that step left it, drawn over the live edit and changing nothing.
+ *  Moving from step to step swaps the preview with no gap, and it is gone when the
+ *  pointer or focus leaves, a step is clicked, the list changes or the panel
+ *  closes. */
+function useStepPreview(history: readonly EditSnapshot[]) {
+  const enabled = usePreviewOnHover();
+  const showing = React.useRef(false);
+  const showTimer = React.useRef<ReturnType<typeof setTimeout>>(undefined);
+  const restoreTimer = React.useRef<ReturnType<typeof setTimeout>>(undefined);
+
+  const clear = React.useCallback(() => {
+    clearTimeout(showTimer.current);
+    clearTimeout(restoreTimer.current);
+    if (!showing.current) return;
+    showing.current = false;
+    api.stores.useDevelopStore.getState().setPreviewParams(null);
+  }, []);
+
+  React.useEffect(() => clear, [history, enabled, clear]);
+
+  const show = (index: number) => {
+    if (!enabled) return;
+    clearTimeout(restoreTimer.current);
+    clearTimeout(showTimer.current);
+    showTimer.current = setTimeout(() => {
+      const step = history[index];
+      showing.current = true;
+      api.stores.useDevelopStore.getState().setPreviewParams(step.params, step.paramBag, { exact: true });
+    }, PREVIEW_DELAY_MS);
+  };
+
+  const enter = (index: number, event: React.MouseEvent) => {
+    if (event.buttons === 0) show(index);
+  };
+
+  const leave = () => {
+    clearTimeout(showTimer.current);
+    clearTimeout(restoreTimer.current);
+    if (showing.current) restoreTimer.current = setTimeout(clear, RESTORE_DELAY_MS);
+  };
+
+  return { show, enter, leave, clear };
 }
 
 /** The extension whose steps the Local tab shows: the latest edited, or the one picked. */
@@ -120,7 +198,7 @@ function LocalSteps({ history }: { history: readonly EditSnapshot[] }) {
   if (!local) return <Empty>No extension has changed this photo yet</Empty>;
   const go = (position: number) => void goToLocalHistory(local.source, position);
   return (
-    <div ref={listRef} className={LIST_CLASS}>
+    <div ref={listRef} className={LIST_CLASS} data-own-keys={LIST_KEYS.join(" ")} onKeyDown={moveFocusInList}>
       <List ariaLabel={`${local.name} history`}>
         <StepRow
           history={history}
@@ -178,6 +256,10 @@ function StepRow({
   title,
   state,
   onClick,
+  onMouseEnter,
+  onMouseLeave,
+  onFocus,
+  onBlur,
 }: {
   history: readonly EditSnapshot[];
   index: number;
@@ -185,6 +267,10 @@ function StepRow({
   title?: string;
   state: RowState;
   onClick: () => void;
+  onMouseEnter?: React.MouseEventHandler<HTMLLIElement>;
+  onMouseLeave?: React.MouseEventHandler<HTMLLIElement>;
+  onFocus?: React.FocusEventHandler<HTMLButtonElement>;
+  onBlur?: React.FocusEventHandler<HTMLButtonElement>;
 }) {
   const { ListRow } = api.ui;
   const showChanges = useShowChanges();
@@ -201,6 +287,10 @@ function StepRow({
       dimmed={state === "redo"}
       title={title ?? describeStep(index, changes, describe, source, format)}
       onClick={onClick}
+      onMouseEnter={onMouseEnter}
+      onMouseLeave={onMouseLeave}
+      onFocus={onFocus}
+      onBlur={onBlur}
     />
   );
 }
