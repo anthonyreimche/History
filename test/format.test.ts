@@ -44,6 +44,16 @@ const DESCRIPTORS: Record<string, ParamDescriptor> = {
     label: "Crop scale",
     computed: true,
   }),
+  "negative.stock": descriptor({
+    qualifiedKey: "negative.stock",
+    localKey: "stock",
+    stageId: "negative",
+    stageName: "Film Negative",
+    extensionName: "Film Negative",
+    default: 0,
+    label: "Film type",
+    display: { options: ["Off", "Colour", "B&W"] },
+  }),
 };
 const describe_ = (key: string) => DESCRIPTORS[key];
 
@@ -139,6 +149,8 @@ describe("stepDetail", () => {
 // Core's api.params.format (Safelight 3.2.10) as a stand-in: Tone Equalizer's
 // shadows show ×10 with a unit; other extension values show as stored.
 const format_ = (key: string, value: number, options?: { change?: boolean }) => {
+  const name = options?.change ? undefined : DESCRIPTORS[key]?.display?.options?.[value];
+  if (name) return name;
   const shown = key === "toneeq.shadows" ? value * 10 : value;
   const text = options?.change && shown > 0 ? `+${shown}` : String(shown);
   return key === "toneeq.shadows" ? `${text} u` : text;
@@ -148,6 +160,12 @@ describe("with core's slider units", () => {
   it("shows an extension value's change as its slider shows it, signed", () => {
     expect(stepDetail([bag("toneeq.shadows", 10, -2)], describe_, undefined, format_)).toBe("-120 u");
     expect(stepDetail([bag("toneeq.shadows", undefined, 4)], describe_, undefined, format_)).toBe("+40 u");
+  });
+
+  it("names the choice a value with named options moved to, not how far its number moved", () => {
+    expect(stepDetail([bag("negative.stock", 0, 1)], describe_, undefined, format_)).toBe("Colour");
+    expect(stepDetail([bag("negative.stock", 2, 1)], describe_, undefined, format_)).toBe("Colour");
+    expect(describeChange(bag("negative.stock", undefined, 2), describe_, format_)).toBe("Film Negative › Film type: Off → B&W");
   });
 
   it("shows an extension value before and after as its slider shows them", () => {

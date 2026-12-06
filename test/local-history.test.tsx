@@ -5,7 +5,7 @@
 
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { EMPTY_CLASS, HistoryPanel, TAB_KEY } from "../src/HistoryPanel";
+import { EMPTY_CLASS, HistoryPanel, LIST_CLASS, TAB_KEY } from "../src/HistoryPanel";
 import { React, initRuntime } from "../src/rt";
 import type { EditSnapshot } from "../src/safelight";
 import { fakeApi, snapshot, type Rig } from "./support/fake-api";
@@ -105,11 +105,20 @@ describe("the Local tab", () => {
     expect(rig.moves).toEqual([]);
   });
 
-  it("keeps the step it stands at in view as it moves", () => {
+  it("keeps the step it stands at in view as it moves, scrolling only its own list", () => {
+    const layout = vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (
+      this: HTMLElement,
+    ) {
+      const list = this.closest<HTMLElement>(`.${LIST_CLASS}`);
+      if (!list) return new DOMRect();
+      if (this === list) return new DOMRect(0, 0, 200, 25);
+      return new DOMRect(0, rows().indexOf(this as HTMLButtonElement) * 25 - list.scrollTop, 200, 25);
+    });
     const rig = local();
-    expect(scrolled.at(-1)).toBe(rows()[1]);
+    const list = document.querySelector<HTMLElement>(`.${LIST_CLASS}`)!;
+    expect(list.scrollTop).toBe(25);
     fireEvent.change(picker(), { target: { value: "hsl" } });
-    expect(scrolled.at(-1)).toBe(rows()[1]);
+    expect(list.scrollTop).toBe(25);
     act(() => rig.pin.setState({ pin: "basic" }));
     act(() =>
       rig.develop.setState({
@@ -118,7 +127,9 @@ describe("the Local tab", () => {
       }),
     );
     expect(current()).toEqual(["Contrast"]);
-    expect(scrolled.at(-1)).toBe(rows()[2]);
+    expect(list.scrollTop).toBe(50);
+    expect(scrolled).toEqual([]);
+    layout.mockRestore();
   });
 
   it("shows what each of its steps changed", () => {

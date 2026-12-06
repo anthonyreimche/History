@@ -168,15 +168,41 @@ describe("HistoryPanel", () => {
 
 
 
-  it("keeps the step shown in view", () => {
+  it("keeps the step shown in view by scrolling its own list, never the column around it", () => {
+
+    const layout = vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (
+
+      this: HTMLElement,
+
+    ) {
+
+      const list = this.closest<HTMLElement>(`.${LIST_CLASS}`);
+
+      if (!list) return new DOMRect();
+
+      if (this === list) return new DOMRect(0, 0, 200, 50);
+
+      return new DOMRect(0, rows().indexOf(this as HTMLButtonElement) * 25 - list.scrollTop, 200, 25);
+
+    });
 
     const rig = mount({ history: HISTORY });
 
-    expect(scrolled.at(-1)).toBe(rows()[3]);
+    const list = document.querySelector<HTMLElement>(`.${LIST_CLASS}`)!;
+
+    expect(list.scrollTop).toBe(50);
 
     act(() => rig.develop.setState({ historyIndex: 0 }));
 
-    expect(scrolled.at(-1)).toBe(rows()[0]);
+    expect(list.scrollTop).toBe(0);
+
+    act(() => rig.develop.setState({ historyIndex: 1 }));
+
+    expect(list.scrollTop).toBe(0);
+
+    expect(scrolled).toEqual([]);
+
+    layout.mockRestore();
 
   });
 
@@ -191,6 +217,36 @@ describe("HistoryPanel", () => {
     expect(rows()[0].title).toBe("The photo as opened");
 
     expect(rows()[3].title).toBe("Exposure: 0.5 → 1\nContrast: 20 → 10\nTint: — → 4");
+
+  });
+
+
+
+  it("reads a panel switch step by its label alone, whatever the switch set with it", () => {
+
+    const history = [
+
+      snapshot("Original", { exposure: 0 }),
+
+      snapshot("Glow on", { exposure: 0 }, { "acme.glow.on": 1, "acme.glow.level": 2 }, {
+
+        panelSwitch: { panelId: "acme.glow", on: true },
+
+      }),
+
+      snapshot("Glow off", { exposure: 0 }, { "acme.glow.on": 0, "acme.glow.level": 2 }, {
+
+        panelSwitch: { panelId: "acme.glow", on: false },
+
+      }),
+
+    ];
+
+    mount({ history });
+
+    expect(rows().map(detailOf)).toEqual(["", undefined, undefined]);
+
+    expect(rows()[1].title).toBe("On: — → 1\nLevel: — → 2");
 
   });
 

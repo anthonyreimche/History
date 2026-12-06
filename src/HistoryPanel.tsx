@@ -231,9 +231,21 @@ const localState = (local: LocalHistoryView, i: number): RowState =>
 function useKeptInView(deps: React.DependencyList): React.RefObject<HTMLDivElement | null> {
   const listRef = React.useRef<HTMLDivElement>(null);
   React.useEffect(() => {
-    listRef.current?.querySelector('[aria-current="step"]')?.scrollIntoView({ block: "nearest" });
+    const list = listRef.current;
+    const row = list?.querySelector('[aria-current="step"]');
+    if (list && row) scrollListTo(list, row);
   }, deps);
   return listRef;
+}
+
+/** Scroll `list` alone, by the least, to show `row`: scrollIntoView would also
+ *  scroll the dock column around the panel, moving the control just used off
+ *  screen whenever its edit adds a step. */
+function scrollListTo(list: HTMLElement, row: Element): void {
+  const shown = list.getBoundingClientRect();
+  const at = row.getBoundingClientRect();
+  if (at.top < shown.top) list.scrollTop -= shown.top - at.top;
+  else if (at.bottom > shown.bottom) list.scrollTop += at.bottom - shown.bottom;
 }
 
 function Empty({ children }: { children: string }) {
@@ -281,7 +293,7 @@ function StepRow({
   return (
     <ListRow
       label={label}
-      detail={showChanges ? stepDetail(changes, describe, source, format) : undefined}
+      detail={showChanges && !history[index]?.panelSwitch ? stepDetail(changes, describe, source, format) : undefined}
       current={state === "current"}
       aria-current={state === "current" ? "step" : undefined}
       dimmed={state === "redo"}

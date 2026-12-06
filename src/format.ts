@@ -93,7 +93,8 @@ export function describeChange(change: StepChange, describe: DescribeParam, form
   return before === null || after === null ? `${name} edited` : `${name}: ${before} → ${after}`;
 }
 
-/** Beside a step's label: how far a single number moved, or how many things changed. */
+/** Beside a step's label: how far a single number moved, the choice a value
+ *  with named options moved to, or how many things changed. */
 export function stepDetail(
   stepChanges: readonly StepChange[],
   describe: DescribeParam,
@@ -107,7 +108,7 @@ export function stepDetail(
   const [before, after] = values(change, describe);
   if (typeof after !== "number") return "";
   const unitsOf = formatterOf(change, describe, format);
-  if (typeof before !== "number") return shown(after, unitsOf) ?? "";
+  if (typeof before !== "number" || describe(change.key)?.display?.options) return shown(after, unitsOf) ?? "";
   if (unitsOf) return unitsOf(after - before, { change: true });
   const moved = Math.round((after - before) * 100) / 100;
   return moved > 0 ? `+${moved}` : String(moved);
