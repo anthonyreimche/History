@@ -158,19 +158,7 @@ function E(e, t) {
 }
 //#endregion
 //#region src/HistoryPanel.tsx
-var D = "history-panel-tabs", O = "history-panel-list", k = "history-panel-empty", A = 60, j = [
-	"ArrowUp",
-	"ArrowDown",
-	"Home",
-	"End"
-];
-function M(e) {
-	if (e.ctrlKey || e.metaKey || e.altKey || e.shiftKey || !j.includes(e.key)) return;
-	e.preventDefault(), e.stopPropagation();
-	let t = [...e.currentTarget.querySelectorAll("li > button")], n = t.indexOf(document.activeElement), r = t.length - 1;
-	t[e.key === "Home" ? 0 : e.key === "End" ? r : Math.min(r, Math.max(0, n + (e.key === "ArrowDown" ? 1 : -1)))]?.focus();
-}
-var N = [{
+var D = "history-panel-tabs", O = "history-panel-list", k = "history-panel-empty", A = 60, j = [{
 	value: "global",
 	label: "Global",
 	title: "The photo's whole history: going to a step undoes or redoes every tool"
@@ -178,31 +166,29 @@ var N = [{
 	value: "local",
 	label: "Local",
 	title: "The steps one extension made: going to a step moves only that extension's settings"
-}], P = `
+}], M = `
 :where(.${D}) { display: flex; flex-direction: column; gap: 0.25rem; margin-block: 0 0.5rem; }
 :where(.${O}) { max-height: 20rem; overflow-y: auto; }
-`, F = "History";
-function I() {
+`, N = "History";
+function P() {
 	let { Panel: e } = y.components;
-	return /* @__PURE__ */ v.createElement(e, { title: F }, /* @__PURE__ */ v.createElement(L, null));
+	return /* @__PURE__ */ v.createElement(e, { title: N }, /* @__PURE__ */ v.createElement(F, null));
 }
-function L() {
+function F() {
 	let e = y.stores.useDevelopStore, t = e((e) => e.history), n = e((e) => e.editError), r = E("tab", "global"), { SegmentedControl: i } = y.ui;
-	return n ? /* @__PURE__ */ v.createElement(G, null, "This photo's history couldn't be read.") : t.length === 0 ? /* @__PURE__ */ v.createElement(G, null, "No photo open") : /* @__PURE__ */ v.createElement(v.Fragment, null, /* @__PURE__ */ v.createElement("div", { className: D }, /* @__PURE__ */ v.createElement(i, {
+	return n ? /* @__PURE__ */ v.createElement(U, null, "This photo's history couldn't be read.") : t.length === 0 ? /* @__PURE__ */ v.createElement(U, null, "No photo open") : /* @__PURE__ */ v.createElement(v.Fragment, null, /* @__PURE__ */ v.createElement("div", { className: D }, /* @__PURE__ */ v.createElement(i, {
 		size: "sm",
 		value: r,
 		onChange: (e) => y.settings.set("tab", e),
-		options: N
-	}), r === "local" && /* @__PURE__ */ v.createElement(B, null)), r === "local" ? /* @__PURE__ */ v.createElement(V, { history: t }) : /* @__PURE__ */ v.createElement(R, { history: t }));
+		options: j
+	}), r === "local" && /* @__PURE__ */ v.createElement(R, null)), r === "local" ? /* @__PURE__ */ v.createElement(z, { history: t }) : /* @__PURE__ */ v.createElement(I, { history: t }));
 }
-function R({ history: e }) {
-	let t = y.stores.useDevelopStore((e) => e.historyIndex), n = y.stores.useDevelopStore((e) => e.goToHistory), r = U([e, t]), i = z(e), { List: a } = y.ui;
+function I({ history: e }) {
+	let t = y.stores.useDevelopStore((e) => e.historyIndex), n = y.stores.useDevelopStore((e) => e.goToHistory), r = V([e, t]), i = L(e), { List: a } = y.ui;
 	return /* @__PURE__ */ v.createElement("div", {
 		ref: r,
-		className: O,
-		"data-own-keys": j.join(" "),
-		onKeyDown: M
-	}, /* @__PURE__ */ v.createElement(a, { ariaLabel: "Edit history" }, e.map((r, a) => /* @__PURE__ */ v.createElement(K, {
+		className: O
+	}, /* @__PURE__ */ v.createElement(a, { ariaLabel: "Edit history" }, e.map((r, a) => /* @__PURE__ */ v.createElement(W, {
 		key: a,
 		history: e,
 		index: a,
@@ -217,7 +203,7 @@ function R({ history: e }) {
 		onBlur: i.leave
 	}))));
 }
-function z(e) {
+function L(e) {
 	let t = T(), n = v.useRef(!1), r = v.useRef(void 0), i = v.useRef(void 0), a = v.useCallback(() => {
 		clearTimeout(r.current), clearTimeout(i.current), n.current && (n.current = !1, y.stores.useDevelopStore.getState().setPreviewParams(null));
 	}, []);
@@ -243,7 +229,7 @@ function z(e) {
 		clear: a
 	};
 }
-function B() {
+function R() {
 	let { Select: e } = y.ui, t = y.develop.useHistorySources(), n = y.develop.useLocalHistory(y.develop.useChosenHistorySource());
 	if (!n) return null;
 	let r = t.some((e) => e.id === n.source) ? t : [{
@@ -261,59 +247,57 @@ function B() {
 		}))
 	});
 }
-function V({ history: e }) {
-	let t = y.develop.useLocalHistory(y.develop.useChosenHistorySource()), n = y.stores.useDevelopStore((e) => e.goToLocalHistory), r = U([t, t?.cursor]), { List: i } = y.ui;
-	if (!t) return /* @__PURE__ */ v.createElement(G, null, "No extension has changed this photo yet");
+function z({ history: e }) {
+	let t = y.develop.useLocalHistory(y.develop.useChosenHistorySource()), n = y.stores.useDevelopStore((e) => e.goToLocalHistory), r = V([t, t?.cursor]), { List: i } = y.ui;
+	if (!t) return /* @__PURE__ */ v.createElement(U, null, "No extension has changed this photo yet");
 	let a = (e) => void n(t.source, e);
 	return /* @__PURE__ */ v.createElement("div", {
 		ref: r,
-		className: O,
-		"data-own-keys": j.join(" "),
-		onKeyDown: M
-	}, /* @__PURE__ */ v.createElement(i, { ariaLabel: `${t.name} history` }, /* @__PURE__ */ v.createElement(K, {
+		className: O
+	}, /* @__PURE__ */ v.createElement(i, { ariaLabel: `${t.name} history` }, /* @__PURE__ */ v.createElement(W, {
 		history: e,
 		index: 0,
 		label: e[0].label,
 		title: `${t.name} before its first step`,
 		state: t.cursor === -1 ? "current" : void 0,
 		onClick: () => a(-1)
-	}), t.steps.map((n, r) => /* @__PURE__ */ v.createElement(K, {
+	}), t.steps.map((n, r) => /* @__PURE__ */ v.createElement(W, {
 		key: n.index,
 		history: e,
 		index: n.index,
 		label: n.label,
-		state: H(t, r),
+		state: B(t, r),
 		onClick: () => a(r)
 	}))));
 }
-var H = (e, t) => t === e.cursor ? "current" : t > e.cursor ? "redo" : void 0;
-function U(e) {
+var B = (e, t) => t === e.cursor ? "current" : t > e.cursor ? "redo" : void 0;
+function V(e) {
 	let t = v.useRef(null);
 	return v.useEffect(() => {
 		let e = t.current, n = e?.querySelector("[aria-current=\"step\"]");
-		e && n && W(e, n);
+		e && n && H(e, n);
 	}, e), t;
 }
-function W(e, t) {
+function H(e, t) {
 	let n = e.getBoundingClientRect(), r = t.getBoundingClientRect();
 	r.top < n.top ? e.scrollTop -= n.top - r.top : r.bottom > n.bottom && (e.scrollTop += r.bottom - n.bottom);
 }
-function G({ children: e }) {
+function U({ children: e }) {
 	let { Text: t } = y.ui;
 	return /* @__PURE__ */ v.createElement("div", { className: k }, /* @__PURE__ */ v.createElement(t, {
 		tone: "muted",
 		size: "sm"
 	}, e));
 }
-function K({ history: e, index: t, label: r, title: i, state: a, onClick: o, onMouseEnter: s, onMouseLeave: c, onFocus: l, onBlur: u }) {
-	let { ListRow: d } = y.ui, f = w(), p = (e) => y.params.get(e), m = "format" in y.params ? y.params.format : void 0, h = n(e, t), b = e[t]?.source;
+function W({ history: e, index: t, label: r, title: i, state: a, onClick: o, onMouseEnter: s, onMouseLeave: c, onFocus: l, onBlur: u }) {
+	let { ListRow: d } = y.ui, f = w(), p = (e) => y.params.get(e), m = "format" in y.params ? y.params.format : void 0, h = n(e, t), b = e[t], x = b?.source, S = b?.detail ?? g(h, p, x, m);
 	return /* @__PURE__ */ v.createElement(d, {
 		label: r,
-		detail: f && !e[t]?.panelSwitch ? g(h, p, b, m) : void 0,
+		detail: f && !b?.panelSwitch ? S : void 0,
 		current: a === "current",
 		"aria-current": a === "current" ? "step" : void 0,
 		dimmed: a === "redo",
-		title: i ?? _(t, h, p, b, m),
+		title: i ?? _(t, h, p, x, m),
 		onClick: o,
 		onMouseEnter: s,
 		onMouseLeave: c,
@@ -323,15 +307,15 @@ function K({ history: e, index: t, label: r, title: i, state: a, onClick: o, onM
 }
 //#endregion
 //#region src/index.tsx
-var q = "history", J = `${q}.panel`, Y = `${q}.styles`;
-function X(e) {
+var G = "history", K = `${G}.panel`, q = `${G}.styles`;
+function J(e) {
 	b(e), e.registerStylesheet({
-		id: Y,
-		css: P
+		id: q,
+		css: M
 	}), e.registerSettings(C), e.registerPanel({
-		id: J,
-		title: F,
-		component: I,
+		id: K,
+		title: N,
+		component: P,
 		defaultDock: {
 			module: "develop",
 			direction: "left",
@@ -343,6 +327,6 @@ function X(e) {
 	});
 }
 //#endregion
-export { q as EXTENSION_ID, J as PANEL_ID, Y as STYLESHEET_ID, X as activate };
+export { G as EXTENSION_ID, K as PANEL_ID, q as STYLESHEET_ID, J as activate };
 
 //# sourceMappingURL=index.js.map

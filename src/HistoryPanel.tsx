@@ -25,24 +25,6 @@ export const PREVIEW_DELAY_MS = 90;
  *  next step cancels it, so the live edit never shows in between. */
 const RESTORE_DELAY_MS = 60;
 
-/** The keys the list keeps from the app's shortcuts, whose ↑/↓ would otherwise
- *  step to another photo while focus walks the rows. */
-const LIST_KEYS = ["ArrowUp", "ArrowDown", "Home", "End"];
-
-/** ↑/↓ move focus to the next or previous row, Home/End to the first or last,
- *  and the app never sees them. */
-function moveFocusInList(event: React.KeyboardEvent<HTMLDivElement>) {
-  if (event.ctrlKey || event.metaKey || event.altKey || event.shiftKey || !LIST_KEYS.includes(event.key)) return;
-  event.preventDefault();
-  event.stopPropagation();
-  const rows = [...event.currentTarget.querySelectorAll<HTMLButtonElement>("li > button")];
-  const at = rows.indexOf(document.activeElement as HTMLButtonElement);
-  const last = rows.length - 1;
-  const next =
-    event.key === "Home" ? 0 : event.key === "End" ? last : Math.min(last, Math.max(0, at + (event.key === "ArrowDown" ? 1 : -1)));
-  rows[next]?.focus();
-}
-
 /** The stored tab: "global" or "local". */
 export const TAB_KEY = "tab";
 type Tab = "global" | "local";
@@ -103,7 +85,7 @@ function GlobalSteps({ history }: { history: readonly EditSnapshot[] }) {
   const preview = useStepPreview(history);
   const { List } = api.ui;
   return (
-    <div ref={listRef} className={LIST_CLASS} data-own-keys={LIST_KEYS.join(" ")} onKeyDown={moveFocusInList}>
+    <div ref={listRef} className={LIST_CLASS}>
       <List ariaLabel="Edit history">
         {history.map((step, i) => (
           <StepRow
@@ -198,7 +180,7 @@ function LocalSteps({ history }: { history: readonly EditSnapshot[] }) {
   if (!local) return <Empty>No extension has changed this photo yet</Empty>;
   const go = (position: number) => void goToLocalHistory(local.source, position);
   return (
-    <div ref={listRef} className={LIST_CLASS} data-own-keys={LIST_KEYS.join(" ")} onKeyDown={moveFocusInList}>
+    <div ref={listRef} className={LIST_CLASS}>
       <List ariaLabel={`${local.name} history`}>
         <StepRow
           history={history}
@@ -289,11 +271,13 @@ function StepRow({
   const describe = (key: string) => api.params.get(key);
   const format = "format" in api.params ? api.params.format : undefined;
   const changes = stepChanges(history, index);
-  const source = history[index]?.source;
+  const step = history[index];
+  const source = step?.source;
+  const detail = step?.detail ?? stepDetail(changes, describe, source, format);
   return (
     <ListRow
       label={label}
-      detail={showChanges && !history[index]?.panelSwitch ? stepDetail(changes, describe, source, format) : undefined}
+      detail={showChanges && !step?.panelSwitch ? detail : undefined}
       current={state === "current"}
       aria-current={state === "current" ? "step" : undefined}
       dimmed={state === "redo"}

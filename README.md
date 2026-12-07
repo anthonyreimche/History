@@ -23,7 +23,8 @@ On the Global tab:
   preview. Turn it off with **Preview a step on hover** in Preferences ▸
   Extensions ▸ History.
 - **What each step changed** shows beside it: how far a single slider moved,
-  or how many settings changed. Hover a step for the full list, such as
+  or how many settings changed. A tool whose control sets several values at
+  once can say what it did instead, such as "Near 20% · Far 60%". Hover a step for the full list, such as
   "Exposure: 0 → 0.5" or "Mask “Sky” edited", the tool's own change first.
   Values a tool works out for each photo, such as lens corrections, aren't
   edits and aren't listed. To keep the list to labels

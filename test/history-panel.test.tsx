@@ -252,6 +252,35 @@ describe("HistoryPanel", () => {
 
 
 
+  it("shows the detail a step's commit gave in place of the changes it works out", () => {
+    const history = [
+      snapshot("Original", { exposure: 0 }),
+      snapshot("Lens Blur range", { exposure: 0 }, { "acme.blur.near": 0.8, "acme.blur.far": 0.4 }, {
+        detail: "Near 20% · Far 60%",
+      }),
+      snapshot("Exposure", { exposure: 1 }, { "acme.blur.near": 0.8, "acme.blur.far": 0.4 }, { detail: "+1 EV" }),
+    ];
+    mount({ history });
+    expect(rows().map(detailOf)).toEqual(["", "Near 20% · Far 60%", "+1 EV"]);
+    expect(rows()[1].title).toBe("Near: — → 0.8\nFar: — → 0.4");
+  });
+
+  it("keeps a panel switch step to its label, and hides a commit's detail with the toggle off", () => {
+    const history = [
+      snapshot("Original", { exposure: 0 }),
+      snapshot("Glow on", { exposure: 0 }, { "acme.glow.on": 1 }, {
+        panelSwitch: { panelId: "acme.glow", on: true },
+        detail: "On",
+      }),
+      snapshot("Range", { exposure: 0 }, { "acme.glow.on": 1, "acme.blur.near": 0.5 }, { detail: "Near 50%" }),
+    ];
+    mount({ history });
+    expect(rows().map(detailOf)).toEqual(["", undefined, "Near 50%"]);
+    cleanup();
+    mount({ history, settings: { [SHOW_CHANGES_KEY]: false } });
+    expect(details()).toHaveLength(0);
+  });
+
   it("hides what each step changed when the Preferences toggle is off, keeping it on hover", () => {
 
     mount({ history: HISTORY, settings: { [SHOW_CHANGES_KEY]: false } });
@@ -813,52 +842,18 @@ describe("HistoryPanel hover preview", () => {
 
   });
 
-  describe("keyboard navigation", () => {
-    it("moves focus down and up between rows, stopping at the ends", () => {
+  describe("keyboard", () => {
+    it("leaves walking the rows to the kit's List, keeping no keys of its own", () => {
       mount({ history: HISTORY });
       rows()[1].focus();
-      fireEvent.keyDown(rows()[1], { key: "ArrowDown" });
-      expect(document.activeElement).toBe(rows()[2]);
-      fireEvent.keyDown(rows()[2], { key: "ArrowUp" });
-      fireEvent.keyDown(rows()[1], { key: "ArrowUp" });
-      expect(document.activeElement).toBe(rows()[0]);
-      fireEvent.keyDown(rows()[0], { key: "ArrowUp" });
-      expect(document.activeElement).toBe(rows()[0]);
-    });
-
-    it("jumps to the first and last rows on Home and End", () => {
-      mount({ history: HISTORY });
-      rows()[1].focus();
-      fireEvent.keyDown(rows()[1], { key: "End" });
-      expect(document.activeElement).toBe(rows()[3]);
-      fireEvent.keyDown(rows()[3], { key: "Home" });
-      expect(document.activeElement).toBe(rows()[0]);
-    });
-
-    it("keeps the arrow keys from reaching the app's shortcuts", () => {
-      mount({ history: HISTORY });
-      const reached = vi.fn();
-      document.addEventListener("keydown", reached);
-      rows()[1].focus();
-      const down = fireEvent.keyDown(rows()[1], { key: "ArrowDown" });
-      document.removeEventListener("keydown", reached);
-      expect(down).toBe(false);
-      expect(reached).not.toHaveBeenCalled();
-      expect(document.querySelector(`.${LIST_CLASS}`)?.getAttribute("data-own-keys")).toBe("ArrowUp ArrowDown Home End");
-    });
-
-    it("leaves other keys, and arrows with a modifier, to the app", () => {
-      mount({ history: HISTORY });
-      rows()[1].focus();
-      expect(fireEvent.keyDown(rows()[1], { key: "ArrowRight" })).toBe(true);
-      expect(fireEvent.keyDown(rows()[1], { key: "ArrowDown", ctrlKey: true })).toBe(true);
+      expect(fireEvent.keyDown(rows()[1], { key: "ArrowDown" })).toBe(true);
       expect(document.activeElement).toBe(rows()[1]);
+      expect(document.querySelector("[data-own-keys]")).toBeNull();
     });
 
     it("previews the row focus lands on", () => {
       const rig = mount({ history: WITH_BAGS });
-      rows()[1].focus();
-      fireEvent.keyDown(rows()[1], { key: "ArrowDown" });
+      rows()[2].focus();
       settle();
       expect(rig.previews.at(-1)?.params).toEqual(WITH_BAGS[2].params);
     });

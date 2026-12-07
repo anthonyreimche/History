@@ -149,8 +149,8 @@ describe("stepDetail", () => {
 // Core's api.params.format (Safelight 3.2.10) as a stand-in: Tone Equalizer's
 // shadows show ×10 with a unit; other extension values show as stored.
 const format_ = (key: string, value: number, options?: { change?: boolean }) => {
-  const name = options?.change ? undefined : DESCRIPTORS[key]?.display?.options?.[value];
-  if (name) return name;
+  const named = DESCRIPTORS[key]?.display?.options?.[value];
+  if (!options?.change && typeof named === "string") return named;
   const shown = key === "toneeq.shadows" ? value * 10 : value;
   const text = options?.change && shown > 0 ? `+${shown}` : String(shown);
   return key === "toneeq.shadows" ? `${text} u` : text;
