@@ -44,7 +44,11 @@ steps made before then show only on the Global tab. The extension stores
 nothing of its own but the tab: it works out what changed between
 neighbouring steps and keeps only those differences while you edit.
 
-Needs Safelight 3.2.10 or later.
+Needs Safelight 3.2.11 or later.
+
+## Languages
+
+From 1.4.0, on Safelight 3.2.11 or newer, the panel, what each step changed and Preferences ▸ Extensions ▸ History follow Safelight's language: English, French, German, Simplified Chinese and Traditional Chinese. The translations are in `locales/`, keyed by the English text. Step names stay as they were saved with the edit, in English, and so do the names of core settings in a step's changes.
 
 ## Development
 

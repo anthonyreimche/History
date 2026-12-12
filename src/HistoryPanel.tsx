@@ -50,8 +50,9 @@ export const PANEL_TITLE = "History";
 
 export function HistoryPanel() {
   const { Panel } = api.components;
+  const t = api.i18n.useT();
   return (
-    <Panel title={PANEL_TITLE}>
+    <Panel id={PANEL_TITLE} title={t(PANEL_TITLE)}>
       <HistoryBody />
     </Panel>
   );
@@ -63,14 +64,20 @@ function HistoryBody() {
   const editError = useDevelopStore((s) => s.editError);
   const tab = useSetting<Tab>(TAB_KEY, "global");
   const { SegmentedControl } = api.ui;
+  const t = api.i18n.useT();
 
-  if (editError) return <Empty>This photo's history couldn't be read.</Empty>;
-  if (history.length === 0) return <Empty>No photo open</Empty>;
+  if (editError) return <Empty>{t("This photo's history couldn't be read.")}</Empty>;
+  if (history.length === 0) return <Empty>{t("No photo open")}</Empty>;
 
   return (
     <>
       <div className={TABS_CLASS}>
-        <SegmentedControl size="sm" value={tab} onChange={(value) => api.settings.set(TAB_KEY, value)} options={TABS} />
+        <SegmentedControl
+          size="sm"
+          value={tab}
+          onChange={(value) => api.settings.set(TAB_KEY, value)}
+          options={TABS.map((o) => ({ ...o, label: t(o.label), title: t(o.title) }))}
+        />
         {tab === "local" && <LocalPicker />}
       </div>
       {tab === "local" ? <LocalSteps history={history} /> : <GlobalSteps history={history} />}
@@ -84,9 +91,10 @@ function GlobalSteps({ history }: { history: readonly EditSnapshot[] }) {
   const listRef = useKeptInView([history, historyIndex]);
   const preview = useStepPreview(history);
   const { List } = api.ui;
+  const t = api.i18n.useT();
   return (
     <div ref={listRef} className={LIST_CLASS}>
-      <List ariaLabel="Edit history">
+      <List ariaLabel={t("Edit history")}>
         {history.map((step, i) => (
           <StepRow
             key={i}
@@ -159,12 +167,13 @@ function LocalPicker() {
   const { Select } = api.ui;
   const sources = api.develop.useHistorySources();
   const local = api.develop.useLocalHistory(api.develop.useChosenHistorySource());
+  const t = api.i18n.useT();
   if (!local) return null;
   const listed = sources.some((s) => s.id === local.source) ? sources : [{ id: local.source, name: local.name }, ...sources];
   return (
     <Select
-      ariaLabel="Extension"
-      title="Whose steps to show: the extension edited last, until you pick another"
+      ariaLabel={t("Extension")}
+      title={t("Whose steps to show: the extension edited last, until you pick another")}
       value={local.source}
       onChange={(id) => api.develop.chooseHistorySource(id)}
       options={listed.map((s) => ({ value: s.id, label: s.name }))}
@@ -177,16 +186,17 @@ function LocalSteps({ history }: { history: readonly EditSnapshot[] }) {
   const goToLocalHistory = api.stores.useDevelopStore((s) => s.goToLocalHistory);
   const listRef = useKeptInView([local, local?.cursor]);
   const { List } = api.ui;
-  if (!local) return <Empty>No extension has changed this photo yet</Empty>;
+  const t = api.i18n.useT();
+  if (!local) return <Empty>{t("No extension has changed this photo yet")}</Empty>;
   const go = (position: number) => void goToLocalHistory(local.source, position);
   return (
     <div ref={listRef} className={LIST_CLASS}>
-      <List ariaLabel={`${local.name} history`}>
+      <List ariaLabel={t("{name} history", { name: local.name })}>
         <StepRow
           history={history}
           index={0}
           label={history[0].label}
-          title={`${local.name} before its first step`}
+          title={t("{name} before its first step", { name: local.name })}
           state={local.cursor === -1 ? "current" : undefined}
           onClick={() => go(-1)}
         />
@@ -267,13 +277,14 @@ function StepRow({
   onBlur?: React.FocusEventHandler<HTMLButtonElement>;
 }) {
   const { ListRow } = api.ui;
+  const t = api.i18n.useT();
   const showChanges = useShowChanges();
   const describe = (key: string) => api.params.get(key);
   const format = "format" in api.params ? api.params.format : undefined;
   const changes = stepChanges(history, index);
   const step = history[index];
   const source = step?.source;
-  const detail = step?.detail ?? stepDetail(changes, describe, source, format);
+  const detail = step?.detail ?? stepDetail(changes, describe, source, format, t);
   return (
     <ListRow
       label={label}
@@ -281,7 +292,7 @@ function StepRow({
       current={state === "current"}
       aria-current={state === "current" ? "step" : undefined}
       dimmed={state === "redo"}
-      title={title ?? describeStep(index, changes, describe, source, format)}
+      title={title ?? describeStep(index, changes, describe, source, format, t)}
       onClick={onClick}
       onMouseEnter={onMouseEnter}
       onMouseLeave={onMouseLeave}

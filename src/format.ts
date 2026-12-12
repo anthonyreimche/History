@@ -13,6 +13,12 @@ export type DescribeParam = (qualifiedKey: string) => ParamDescriptor | undefine
 /** api.params.format: an extension value in its slider's units. Cores before
  *  Safelight 3.2.10 have none, and the stored value shows. */
 export type FormatParam = SafelightAPI["params"]["format"];
+/** api.i18n.t: a message in the interface's language, keyed by its English. */
+export type Translate = SafelightAPI["i18n"]["t"];
+
+/** The English text, its placeholders filled, for callers with no api.i18n. */
+const english: Translate = (key, values) =>
+  key.replace(/\{(\w+)\}/g, (token, name: string) => (values?.[name] === undefined ? token : String(values[name])));
 
 const MOST_LINES = 12;
 const ACRONYMS = new Set(["hsl", "nr", "wb", "ev", "lut", "rgb", "ca"]);
@@ -67,10 +73,10 @@ function effective(changes: readonly StepChange[], describe: DescribeParam, sour
 
 /** A plain value as shown, or null for a curve, crop or other compound value.
  *  `unitsOf` shows a number in its slider's units. */
-function shown(value: unknown, unitsOf?: (value: number) => string): string | null {
+function shown(value: unknown, unitsOf?: (value: number) => string, t: Translate = english): string | null {
   if (value === undefined || value === null) return "—";
   if (typeof value === "number") return unitsOf ? unitsOf(value) : String(Math.round(value * 100) / 100);
-  if (typeof value === "boolean") return value ? "On" : "Off";
+  if (typeof value === "boolean") return value ? t("On") : t("Off");
   if (typeof value === "string" && value.length <= 24) return value;
   return null;
 }
@@ -82,15 +88,29 @@ function formatterOf(change: SettingChange, describe: DescribeParam, format?: Fo
   return (value: number, options?: ParamFormatOptions) => format(change.key, value, options);
 }
 
-export function describeChange(change: StepChange, describe: DescribeParam, format?: FormatParam): string {
+/** A mask's change, a whole message apiece so each language words it its own way. */
+const MASK_CHANGES = {
+  added: { named: "Mask “{name}” added", unnamed: "Mask added" },
+  removed: { named: "Mask “{name}” removed", unnamed: "Mask removed" },
+  edited: { named: "Mask “{name}” edited", unnamed: "Mask edited" },
+} as const;
+
+export function describeChange(
+  change: StepChange,
+  describe: DescribeParam,
+  format?: FormatParam,
+  t: Translate = english,
+): string {
   if (change.kind === "mask") {
-    const mask = change.name ? `Mask “${change.name}”` : "Mask";
-    return `${mask} ${change.change}`;
+    const message = MASK_CHANGES[change.change];
+    return change.name ? t(message.named, { name: change.name }) : t(message.unnamed);
   }
   const name = settingName(change, describe);
   const unitsOf = formatterOf(change, describe, format);
-  const [before, after] = values(change, describe).map((value) => shown(value, unitsOf));
-  return before === null || after === null ? `${name} edited` : `${name}: ${before} → ${after}`;
+  const [before, after] = values(change, describe).map((value) => shown(value, unitsOf, t));
+  return before === null || after === null
+    ? t("{name} edited", { name })
+    : t("{name}: {before} → {after}", { name, before, after });
 }
 
 /** Beside a step's label: how far a single number moved, the choice a value
@@ -100,15 +120,16 @@ export function stepDetail(
   describe: DescribeParam,
   source?: string,
   format?: FormatParam,
+  t: Translate = english,
 ): string {
   const changes = effective(stepChanges, describe, source);
-  if (changes.length > 1) return `${changes.length} changes`;
+  if (changes.length > 1) return t("{count} changes", { count: changes.length });
   const [change] = changes;
   if (!change || change.kind === "mask") return "";
   const [before, after] = values(change, describe);
   if (typeof after !== "number") return "";
   const unitsOf = formatterOf(change, describe, format);
-  if (typeof before !== "number" || describe(change.key)?.display?.options) return shown(after, unitsOf) ?? "";
+  if (typeof before !== "number" || describe(change.key)?.display?.options) return shown(after, unitsOf, t) ?? "";
   if (unitsOf) return unitsOf(after - before, { change: true });
   const moved = Math.round((after - before) * 100) / 100;
   return moved > 0 ? `+${moved}` : String(moved);
@@ -122,11 +143,12 @@ export function describeStep(
   describe: DescribeParam,
   source?: string,
   format?: FormatParam,
+  t: Translate = english,
 ): string {
-  if (index === 0) return "The photo as opened";
+  if (index === 0) return t("The photo as opened");
   const changes = effective(stepChanges, describe, source);
-  if (changes.length === 0) return "No settings changed";
-  const lines = changes.slice(0, MOST_LINES).map((change) => describeChange(change, describe, format));
-  if (changes.length > MOST_LINES) lines.push(`and ${changes.length - MOST_LINES} more`);
+  if (changes.length === 0) return t("No settings changed");
+  const lines = changes.slice(0, MOST_LINES).map((change) => describeChange(change, describe, format, t));
+  if (changes.length > MOST_LINES) lines.push(t("and {count} more", { count: changes.length - MOST_LINES }));
   return lines.join("\n");
 }

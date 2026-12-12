@@ -1,0 +1,39 @@
+{
+  "History": "Historique",
+  "Show what each step changed": "Afficher ce que chaque étape a modifié",
+  "Beside each step: how far a slider moved, or how many settings changed, such as “602 changes”. Hovering a step lists them either way.": "À côté de chaque étape : de combien un curseur a bougé, ou combien de réglages ont changé, par exemple « 602 modifications ». Le survol d'une étape les liste dans tous les cas.",
+  "Preview a step on hover": "Prévisualiser une étape au survol",
+  "Pointing at a step in the Global tab shows the photo as it was then, and moving off puts the current edit back. Nothing in the photo or its history changes.": "Pointer une étape dans l'onglet Global affiche la photo telle qu'elle était alors, et s'en éloigner rétablit la retouche en cours. Rien ne change dans la photo ni dans son historique.",
+  "Global": "Global",
+  "Local": "Local",
+  "The photo's whole history: going to a step undoes or redoes every tool": "Tout l'historique de la photo : aller à une étape annule ou rétablit tous les outils",
+  "The steps one extension made: going to a step moves only that extension's settings": "Les étapes d'une seule extension : aller à une étape ne modifie que les réglages de cette extension",
+  "This photo's history couldn't be read.": "Impossible de lire l'historique de cette photo.",
+  "No photo open": "Aucune photo ouverte",
+  "Edit history": "Historique des modifications",
+  "Extension": "Extension",
+  "Whose steps to show: the extension edited last, until you pick another": "Extension dont afficher les étapes : la dernière modifiée, jusqu'à ce que vous en choisissiez une autre",
+  "No extension has changed this photo yet": "Aucune extension n'a encore modifié cette photo",
+  "{name} history": "Historique de {name}",
+  "{name} before its first step": "{name} avant sa première étape",
+  "The photo as opened": "La photo telle qu'à l'ouverture",
+  "No settings changed": "Aucun réglage modifié",
+  "{count} changes": {
+    "one": "{count} modification",
+    "other": "{count} modifications"
+  },
+  "and {count} more": {
+    "one": "et {count} autre",
+    "other": "et {count} autres"
+  },
+  "Mask “{name}” added": "Masque « {name} » ajouté",
+  "Mask added": "Masque ajouté",
+  "Mask “{name}” edited": "Masque « {name} » modifié",
+  "Mask edited": "Masque modifié",
+  "Mask “{name}” removed": "Masque « {name} » supprimé",
+  "Mask removed": "Masque supprimé",
+  "{name} edited": "{name} : modifié",
+  "{name}: {before} → {after}": "{name} : {before} → {after}",
+  "On": "Activé",
+  "Off": "Désactivé"
+}

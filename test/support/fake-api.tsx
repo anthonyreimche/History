@@ -35,7 +35,7 @@ export type PreviewCall = { params: unknown; paramBag: unknown; options: unknown
 
 type FakeMembers = Pick<
   SafelightAPI,
-  "version" | "extensionId" | "react" | "registerPanel" | "registerStylesheet" | "registerSettings" | "settings"
+  "version" | "extensionId" | "react" | "registerPanel" | "registerStylesheet" | "registerSettings" | "settings" | "i18n"
 > & {
   ui: Pick<SafelightAPI["ui"], "SegmentedControl" | "Select" | "List" | "ListRow" | "Text">;
   components: Pick<SafelightAPI["components"], "Panel">;
@@ -63,6 +63,23 @@ export interface Rig {
   panels: PanelContribution[];
   stylesheets: StylesheetContribution[];
   settingsSections: SettingsContribution[];
+  /** Every key the extension asked api.i18n for, in any language. */
+  asked: Set<string>;
+}
+
+/** A locale file's message: text, or plural forms picked by `count`. */
+export type Message = string | Readonly<{ other: string } & Partial<Record<string, string>>>;
+
+/** Fills `{name}` placeholders and picks a plural form the way core does. */
+function fill(message: Message, values: Readonly<Record<string, string | number>> | undefined, language: string): string {
+  const count = values?.count;
+  const text =
+    typeof message === "string"
+      ? message
+      : typeof count === "number"
+        ? (message[`=${count}`] ?? message[new Intl.PluralRules(language).select(count)] ?? message.other)
+        : message.other;
+  return text.replace(/\{(\w+)\}/g, (token, name: string) => (values?.[name] === undefined ? token : String(values[name])));
 }
 
 /** Core's reading of one extension's steps (local-history.ts). */
@@ -100,6 +117,8 @@ export function fakeApi({
   settings = {},
   names = {},
   format,
+  language = "en",
+  messages = {},
 }: {
   history?: EditSnapshot[];
   at?: number;
@@ -109,7 +128,15 @@ export function fakeApi({
   names?: Record<string, string>;
   /** api.params.format, which cores before Safelight 3.2.10 don't have. */
   format?: SafelightAPI["params"]["format"];
+  /** The interface's language, and the extension's messages in it. */
+  language?: string;
+  messages?: Record<string, Message>;
 } = {}): Rig {
+  const asked = new Set<string>();
+  const t = (key: string, values?: Readonly<Record<string, string | number>>): string => {
+    asked.add(key);
+    return fill(messages[key] ?? key, values, language);
+  };
   const moves: number[] = [];
   const localMoves: [string, number][] = [];
   const previews: PreviewCall[] = [];
@@ -153,6 +180,13 @@ export function fakeApi({
         listeners.add(listener);
         return () => void listeners.delete(listener);
       },
+    },
+    i18n: {
+      t,
+      useT: () => t,
+      language: () => language,
+      useLanguage: () => language,
+      onChange: () => () => {},
     },
     ui: {
       SegmentedControl: ({ value, onChange, options }) => (
@@ -233,6 +267,7 @@ export function fakeApi({
     panels,
     stylesheets,
     settingsSections,
+    asked,
   };
 }
 

@@ -58,7 +58,7 @@ function a(e, t) {
 }
 //#endregion
 //#region src/format.ts
-var o = 12, s = /* @__PURE__ */ new Set([
+var o = (e, t) => e.replace(/\{(\w+)\}/g, (e, n) => t?.[n] === void 0 ? e : String(t[n])), s = 12, c = /* @__PURE__ */ new Set([
 	"hsl",
 	"nr",
 	"wb",
@@ -67,98 +67,119 @@ var o = 12, s = /* @__PURE__ */ new Set([
 	"rgb",
 	"ca"
 ]);
-function c(e) {
-	let t = e.replace(/([a-z\d])([A-Z])/g, "$1 $2").replace(/([A-Z]+)([A-Z][a-z])/g, "$1 $2").split(/[\s_-]+/).filter(Boolean).map((e) => s.has(e.toLowerCase()) ? e.toUpperCase() : e.toLowerCase()).map((e) => e.replace(/^colo(?=r)/, "colou")).join(" ");
+function l(e) {
+	let t = e.replace(/([a-z\d])([A-Z])/g, "$1 $2").replace(/([A-Z]+)([A-Z][a-z])/g, "$1 $2").split(/[\s_-]+/).filter(Boolean).map((e) => c.has(e.toLowerCase()) ? e.toUpperCase() : e.toLowerCase()).map((e) => e.replace(/^colo(?=r)/, "colou")).join(" ");
 	return t.charAt(0).toUpperCase() + t.slice(1);
 }
-function l(e, t) {
-	if (e.kind === "param") return c(e.key);
+function u(e, t) {
+	if (e.kind === "param") return l(e.key);
 	let n = t(e.key);
-	if (!n) return c(e.key.slice(e.key.lastIndexOf(".") + 1));
-	let r = n.label ?? c(n.localKey);
+	if (!n) return l(e.key.slice(e.key.lastIndexOf(".") + 1));
+	let r = n.label ?? l(n.localKey);
 	return r.startsWith(n.stageName) ? r : `${n.stageName} › ${r}`;
 }
-function u(e, t) {
+function d(e, t) {
 	if (e.kind === "param") return [e.before, e.after];
 	let n = t(e.key)?.default;
 	return [e.before ?? n, e.after ?? n];
 }
-function d(e, t) {
-	return e.kind !== "bag" || !t(e.key)?.computed && !a(...u(e, t));
+function f(e, t) {
+	return e.kind !== "bag" || !t(e.key)?.computed && !a(...d(e, t));
 }
-function f(e, t, n) {
-	let r = e.filter((e) => d(e, t));
+function p(e, t, n) {
+	let r = e.filter((e) => f(e, t));
 	if (!n) return r;
 	let i = (e) => e.kind === "bag" && t(e.key)?.extensionId === n;
 	return [...r.filter(i), ...r.filter((e) => !i(e))];
 }
-function p(e, t) {
-	return e == null ? "—" : typeof e == "number" ? t ? t(e) : String(Math.round(e * 100) / 100) : typeof e == "boolean" ? e ? "On" : "Off" : typeof e == "string" && e.length <= 24 ? e : null;
-}
-function m(e, t, n) {
-	if (n && e.kind === "bag" && t(e.key)) return (t, r) => n(e.key, t, r);
+function m(e, t, n = o) {
+	return e == null ? "—" : typeof e == "number" ? t ? t(e) : String(Math.round(e * 100) / 100) : typeof e == "boolean" ? n(e ? "On" : "Off") : typeof e == "string" && e.length <= 24 ? e : null;
 }
 function h(e, t, n) {
-	if (e.kind === "mask") return `${e.name ? `Mask “${e.name}”` : "Mask"} ${e.change}`;
-	let r = l(e, t), i = m(e, t, n), [a, o] = u(e, t).map((e) => p(e, i));
-	return a === null || o === null ? `${r} edited` : `${r}: ${a} → ${o}`;
+	if (n && e.kind === "bag" && t(e.key)) return (t, r) => n(e.key, t, r);
 }
-function g(e, t, n, r) {
-	let i = f(e, t, n);
-	if (i.length > 1) return `${i.length} changes`;
-	let [a] = i;
-	if (!a || a.kind === "mask") return "";
-	let [o, s] = u(a, t);
-	if (typeof s != "number") return "";
-	let c = m(a, t, r);
-	if (typeof o != "number" || t(a.key)?.display?.options) return p(s, c) ?? "";
-	if (c) return c(s - o, { change: !0 });
-	let l = Math.round((s - o) * 100) / 100;
-	return l > 0 ? `+${l}` : String(l);
+var g = {
+	added: {
+		named: "Mask “{name}” added",
+		unnamed: "Mask added"
+	},
+	removed: {
+		named: "Mask “{name}” removed",
+		unnamed: "Mask removed"
+	},
+	edited: {
+		named: "Mask “{name}” edited",
+		unnamed: "Mask edited"
+	}
+};
+function _(e, t, n, r = o) {
+	if (e.kind === "mask") {
+		let t = g[e.change];
+		return e.name ? r(t.named, { name: e.name }) : r(t.unnamed);
+	}
+	let i = u(e, t), a = h(e, t, n), [s, c] = d(e, t).map((e) => m(e, a, r));
+	return s === null || c === null ? r("{name} edited", { name: i }) : r("{name}: {before} → {after}", {
+		name: i,
+		before: s,
+		after: c
+	});
 }
-function _(e, t, n, r, i) {
-	if (e === 0) return "The photo as opened";
-	let a = f(t, n, r);
-	if (a.length === 0) return "No settings changed";
-	let s = a.slice(0, o).map((e) => h(e, n, i));
-	return a.length > o && s.push(`and ${a.length - o} more`), s.join("\n");
+function v(e, t, n, r, i = o) {
+	let a = p(e, t, n);
+	if (a.length > 1) return i("{count} changes", { count: a.length });
+	let [s] = a;
+	if (!s || s.kind === "mask") return "";
+	let [c, l] = d(s, t);
+	if (typeof l != "number") return "";
+	let u = h(s, t, r);
+	if (typeof c != "number" || t(s.key)?.display?.options) return m(l, u, i) ?? "";
+	if (u) return u(l - c, { change: !0 });
+	let f = Math.round((l - c) * 100) / 100;
+	return f > 0 ? `+${f}` : String(f);
+}
+function y(e, t, n, r, i, a = o) {
+	if (e === 0) return a("The photo as opened");
+	let c = p(t, n, r);
+	if (c.length === 0) return a("No settings changed");
+	let l = c.slice(0, s).map((e) => _(e, n, i, a));
+	return c.length > s && l.push(a("and {count} more", { count: c.length - s })), l.join("\n");
 }
 //#endregion
 //#region src/rt.ts
-var v, y;
-function b(e) {
-	y = e, v = e.react;
+var b, x;
+function S(e) {
+	x = e, b = e.react;
 }
 //#endregion
 //#region src/settings.ts
-var x = "showChanges", S = "previewOnHover", C = {
+var C = "showChanges", w = "previewOnHover", T = {
 	title: "History",
 	fields: [{
-		key: x,
+		key: C,
 		label: "Show what each step changed",
 		hint: "Beside each step: how far a slider moved, or how many settings changed, such as “602 changes”. Hovering a step lists them either way.",
 		type: "boolean",
 		default: !0
 	}, {
-		key: S,
+		key: w,
 		label: "Preview a step on hover",
 		hint: "Pointing at a step in the Global tab shows the photo as it was then, and moving off puts the current edit back. Nothing in the photo or its history changes.",
 		type: "boolean",
 		default: !0
 	}]
 };
-function w() {
-	return E(x, !0);
+function E() {
+	return O(C, !0);
 }
-function T() {
-	return E(S, !0);
+function D() {
+	return O(w, !0);
 }
-function E(e, t) {
-	return v.useSyncExternalStore((t) => y.settings.onChange((n) => n === e && t()), () => y.settings.get(e, t));
+function O(e, t) {
+	return b.useSyncExternalStore((t) => x.settings.onChange((n) => n === e && t()), () => x.settings.get(e, t));
 }
 //#endregion
 //#region src/HistoryPanel.tsx
-var D = "history-panel-tabs", O = "history-panel-list", k = "history-panel-empty", A = 60, j = [{
+var k = "history-panel-tabs", A = "history-panel-list", j = "history-panel-empty", M = 60, N = [{
 	value: "global",
 	label: "Global",
 	title: "The photo's whole history: going to a step undoes or redoes every tool"
@@ -166,29 +187,36 @@ var D = "history-panel-tabs", O = "history-panel-list", k = "history-panel-empty
 	value: "local",
 	label: "Local",
 	title: "The steps one extension made: going to a step moves only that extension's settings"
-}], M = `
-:where(.${D}) { display: flex; flex-direction: column; gap: 0.25rem; margin-block: 0 0.5rem; }
-:where(.${O}) { max-height: 20rem; overflow-y: auto; }
-`, N = "History";
-function P() {
-	let { Panel: e } = y.components;
-	return /* @__PURE__ */ v.createElement(e, { title: N }, /* @__PURE__ */ v.createElement(F, null));
+}], P = `
+:where(.${k}) { display: flex; flex-direction: column; gap: 0.25rem; margin-block: 0 0.5rem; }
+:where(.${A}) { max-height: 20rem; overflow-y: auto; }
+`, F = "History";
+function I() {
+	let { Panel: e } = x.components, t = x.i18n.useT();
+	return /* @__PURE__ */ b.createElement(e, {
+		id: F,
+		title: t(F)
+	}, /* @__PURE__ */ b.createElement(L, null));
 }
-function F() {
-	let e = y.stores.useDevelopStore, t = e((e) => e.history), n = e((e) => e.editError), r = E("tab", "global"), { SegmentedControl: i } = y.ui;
-	return n ? /* @__PURE__ */ v.createElement(U, null, "This photo's history couldn't be read.") : t.length === 0 ? /* @__PURE__ */ v.createElement(U, null, "No photo open") : /* @__PURE__ */ v.createElement(v.Fragment, null, /* @__PURE__ */ v.createElement("div", { className: D }, /* @__PURE__ */ v.createElement(i, {
+function L() {
+	let e = x.stores.useDevelopStore, t = e((e) => e.history), n = e((e) => e.editError), r = O("tab", "global"), { SegmentedControl: i } = x.ui, a = x.i18n.useT();
+	return n ? /* @__PURE__ */ b.createElement(G, null, a("This photo's history couldn't be read.")) : t.length === 0 ? /* @__PURE__ */ b.createElement(G, null, a("No photo open")) : /* @__PURE__ */ b.createElement(b.Fragment, null, /* @__PURE__ */ b.createElement("div", { className: k }, /* @__PURE__ */ b.createElement(i, {
 		size: "sm",
 		value: r,
-		onChange: (e) => y.settings.set("tab", e),
-		options: j
-	}), r === "local" && /* @__PURE__ */ v.createElement(R, null)), r === "local" ? /* @__PURE__ */ v.createElement(z, { history: t }) : /* @__PURE__ */ v.createElement(I, { history: t }));
+		onChange: (e) => x.settings.set("tab", e),
+		options: N.map((e) => ({
+			...e,
+			label: a(e.label),
+			title: a(e.title)
+		}))
+	}), r === "local" && /* @__PURE__ */ b.createElement(B, null)), r === "local" ? /* @__PURE__ */ b.createElement(V, { history: t }) : /* @__PURE__ */ b.createElement(R, { history: t }));
 }
-function I({ history: e }) {
-	let t = y.stores.useDevelopStore((e) => e.historyIndex), n = y.stores.useDevelopStore((e) => e.goToHistory), r = V([e, t]), i = L(e), { List: a } = y.ui;
-	return /* @__PURE__ */ v.createElement("div", {
+function R({ history: e }) {
+	let t = x.stores.useDevelopStore((e) => e.historyIndex), n = x.stores.useDevelopStore((e) => e.goToHistory), r = U([e, t]), i = z(e), { List: a } = x.ui, o = x.i18n.useT();
+	return /* @__PURE__ */ b.createElement("div", {
 		ref: r,
-		className: O
-	}, /* @__PURE__ */ v.createElement(a, { ariaLabel: "Edit history" }, e.map((r, a) => /* @__PURE__ */ v.createElement(W, {
+		className: A
+	}, /* @__PURE__ */ b.createElement(a, { ariaLabel: o("Edit history") }, e.map((r, a) => /* @__PURE__ */ b.createElement(K, {
 		key: a,
 		history: e,
 		index: a,
@@ -203,11 +231,11 @@ function I({ history: e }) {
 		onBlur: i.leave
 	}))));
 }
-function L(e) {
-	let t = T(), n = v.useRef(!1), r = v.useRef(void 0), i = v.useRef(void 0), a = v.useCallback(() => {
-		clearTimeout(r.current), clearTimeout(i.current), n.current && (n.current = !1, y.stores.useDevelopStore.getState().setPreviewParams(null));
+function z(e) {
+	let t = D(), n = b.useRef(!1), r = b.useRef(void 0), i = b.useRef(void 0), a = b.useCallback(() => {
+		clearTimeout(r.current), clearTimeout(i.current), n.current && (n.current = !1, x.stores.useDevelopStore.getState().setPreviewParams(null));
 	}, []);
-	v.useEffect(() => a, [
+	b.useEffect(() => a, [
 		e,
 		t,
 		a
@@ -215,7 +243,7 @@ function L(e) {
 	let o = (a) => {
 		t && (clearTimeout(i.current), clearTimeout(r.current), r.current = setTimeout(() => {
 			let t = e[a];
-			n.current = !0, y.stores.useDevelopStore.getState().setPreviewParams(t.params, t.paramBag, { exact: !0 });
+			n.current = !0, x.stores.useDevelopStore.getState().setPreviewParams(t.params, t.paramBag, { exact: !0 });
 		}, 90));
 	};
 	return {
@@ -224,80 +252,80 @@ function L(e) {
 			t.buttons === 0 && o(e);
 		},
 		leave: () => {
-			clearTimeout(r.current), clearTimeout(i.current), n.current && (i.current = setTimeout(a, A));
+			clearTimeout(r.current), clearTimeout(i.current), n.current && (i.current = setTimeout(a, M));
 		},
 		clear: a
 	};
 }
-function R() {
-	let { Select: e } = y.ui, t = y.develop.useHistorySources(), n = y.develop.useLocalHistory(y.develop.useChosenHistorySource());
+function B() {
+	let { Select: e } = x.ui, t = x.develop.useHistorySources(), n = x.develop.useLocalHistory(x.develop.useChosenHistorySource()), r = x.i18n.useT();
 	if (!n) return null;
-	let r = t.some((e) => e.id === n.source) ? t : [{
+	let i = t.some((e) => e.id === n.source) ? t : [{
 		id: n.source,
 		name: n.name
 	}, ...t];
-	return /* @__PURE__ */ v.createElement(e, {
-		ariaLabel: "Extension",
-		title: "Whose steps to show: the extension edited last, until you pick another",
+	return /* @__PURE__ */ b.createElement(e, {
+		ariaLabel: r("Extension"),
+		title: r("Whose steps to show: the extension edited last, until you pick another"),
 		value: n.source,
-		onChange: (e) => y.develop.chooseHistorySource(e),
-		options: r.map((e) => ({
+		onChange: (e) => x.develop.chooseHistorySource(e),
+		options: i.map((e) => ({
 			value: e.id,
 			label: e.name
 		}))
 	});
 }
-function z({ history: e }) {
-	let t = y.develop.useLocalHistory(y.develop.useChosenHistorySource()), n = y.stores.useDevelopStore((e) => e.goToLocalHistory), r = V([t, t?.cursor]), { List: i } = y.ui;
-	if (!t) return /* @__PURE__ */ v.createElement(U, null, "No extension has changed this photo yet");
-	let a = (e) => void n(t.source, e);
-	return /* @__PURE__ */ v.createElement("div", {
+function V({ history: e }) {
+	let t = x.develop.useLocalHistory(x.develop.useChosenHistorySource()), n = x.stores.useDevelopStore((e) => e.goToLocalHistory), r = U([t, t?.cursor]), { List: i } = x.ui, a = x.i18n.useT();
+	if (!t) return /* @__PURE__ */ b.createElement(G, null, a("No extension has changed this photo yet"));
+	let o = (e) => void n(t.source, e);
+	return /* @__PURE__ */ b.createElement("div", {
 		ref: r,
-		className: O
-	}, /* @__PURE__ */ v.createElement(i, { ariaLabel: `${t.name} history` }, /* @__PURE__ */ v.createElement(W, {
+		className: A
+	}, /* @__PURE__ */ b.createElement(i, { ariaLabel: a("{name} history", { name: t.name }) }, /* @__PURE__ */ b.createElement(K, {
 		history: e,
 		index: 0,
 		label: e[0].label,
-		title: `${t.name} before its first step`,
+		title: a("{name} before its first step", { name: t.name }),
 		state: t.cursor === -1 ? "current" : void 0,
-		onClick: () => a(-1)
-	}), t.steps.map((n, r) => /* @__PURE__ */ v.createElement(W, {
+		onClick: () => o(-1)
+	}), t.steps.map((n, r) => /* @__PURE__ */ b.createElement(K, {
 		key: n.index,
 		history: e,
 		index: n.index,
 		label: n.label,
-		state: B(t, r),
-		onClick: () => a(r)
+		state: H(t, r),
+		onClick: () => o(r)
 	}))));
 }
-var B = (e, t) => t === e.cursor ? "current" : t > e.cursor ? "redo" : void 0;
-function V(e) {
-	let t = v.useRef(null);
-	return v.useEffect(() => {
+var H = (e, t) => t === e.cursor ? "current" : t > e.cursor ? "redo" : void 0;
+function U(e) {
+	let t = b.useRef(null);
+	return b.useEffect(() => {
 		let e = t.current, n = e?.querySelector("[aria-current=\"step\"]");
-		e && n && H(e, n);
+		e && n && W(e, n);
 	}, e), t;
 }
-function H(e, t) {
+function W(e, t) {
 	let n = e.getBoundingClientRect(), r = t.getBoundingClientRect();
 	r.top < n.top ? e.scrollTop -= n.top - r.top : r.bottom > n.bottom && (e.scrollTop += r.bottom - n.bottom);
 }
-function U({ children: e }) {
-	let { Text: t } = y.ui;
-	return /* @__PURE__ */ v.createElement("div", { className: k }, /* @__PURE__ */ v.createElement(t, {
+function G({ children: e }) {
+	let { Text: t } = x.ui;
+	return /* @__PURE__ */ b.createElement("div", { className: j }, /* @__PURE__ */ b.createElement(t, {
 		tone: "muted",
 		size: "sm"
 	}, e));
 }
-function W({ history: e, index: t, label: r, title: i, state: a, onClick: o, onMouseEnter: s, onMouseLeave: c, onFocus: l, onBlur: u }) {
-	let { ListRow: d } = y.ui, f = w(), p = (e) => y.params.get(e), m = "format" in y.params ? y.params.format : void 0, h = n(e, t), b = e[t], x = b?.source, S = b?.detail ?? g(h, p, x, m);
-	return /* @__PURE__ */ v.createElement(d, {
+function K({ history: e, index: t, label: r, title: i, state: a, onClick: o, onMouseEnter: s, onMouseLeave: c, onFocus: l, onBlur: u }) {
+	let { ListRow: d } = x.ui, f = x.i18n.useT(), p = E(), m = (e) => x.params.get(e), h = "format" in x.params ? x.params.format : void 0, g = n(e, t), _ = e[t], S = _?.source, C = _?.detail ?? v(g, m, S, h, f);
+	return /* @__PURE__ */ b.createElement(d, {
 		label: r,
-		detail: f && !b?.panelSwitch ? S : void 0,
+		detail: p && !_?.panelSwitch ? C : void 0,
 		current: a === "current",
 		"aria-current": a === "current" ? "step" : void 0,
 		dimmed: a === "redo",
-		title: i ?? _(t, h, p, x, m),
+		title: i ?? y(t, g, m, S, h, f),
 		onClick: o,
 		onMouseEnter: s,
 		onMouseLeave: c,
@@ -307,15 +335,15 @@ function W({ history: e, index: t, label: r, title: i, state: a, onClick: o, onM
 }
 //#endregion
 //#region src/index.tsx
-var G = "history", K = `${G}.panel`, q = `${G}.styles`;
-function J(e) {
-	b(e), e.registerStylesheet({
-		id: q,
-		css: M
-	}), e.registerSettings(C), e.registerPanel({
-		id: K,
-		title: N,
-		component: P,
+var q = "history", J = `${q}.panel`, Y = `${q}.styles`;
+function X(e) {
+	S(e), e.registerStylesheet({
+		id: Y,
+		css: P
+	}), e.registerSettings(T), e.registerPanel({
+		id: J,
+		title: F,
+		component: I,
 		defaultDock: {
 			module: "develop",
 			direction: "left",
@@ -327,6 +355,6 @@ function J(e) {
 	});
 }
 //#endregion
-export { G as EXTENSION_ID, K as PANEL_ID, q as STYLESHEET_ID, J as activate };
+export { q as EXTENSION_ID, J as PANEL_ID, Y as STYLESHEET_ID, X as activate };
 
 //# sourceMappingURL=index.js.map
